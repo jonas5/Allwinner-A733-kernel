@@ -5,7 +5,7 @@ Before=NetworkManager.service network-pre.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/aic8800-start.sh
+ExecStart=/bin/bash /usr/local/bin/aic8800-start.sh
 RemainAfterExit=yes
 
 [Install]

@@ -208,6 +208,15 @@ for svc_base in hardware-optimize hardware-monitor zram-config ramlog; do
     fi
   done
 done
+if [ -f "$MNT/lib/systemd/system/a733-allwinner-ramlog.service" ] || [ -f "$MNT/etc/systemd/system/a733-allwinner-ramlog.service" ]; then
+  sudo mkdir -p "$MNT/etc/systemd/system/a733-allwinner-ramlog.service.d"
+  sudo tee "$MNT/etc/systemd/system/a733-allwinner-ramlog.service.d/override.conf" >/dev/null << RAMLOG_EOF
+[Unit]
+After=systemd-remount-fs.service local-fs.target
+RAMLOG_EOF
+fi
+# Disable standalone dnsmasq.service (port 53 conflicts with systemd-resolved; NetworkManager manages its own dnsmasq)
+sudo rm -f "$MNT/etc/systemd/system/multi-user.target.wants/dnsmasq.service" 2>/dev/null || true
 sudo touch "$MNT/etc/motd"
 
 echo "$BOARD_HOST" | sudo tee "$MNT/etc/hostname" >/dev/null
