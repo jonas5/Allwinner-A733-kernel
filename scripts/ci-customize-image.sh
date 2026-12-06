@@ -124,7 +124,7 @@ if [ -f "$MNT/boot/${ENV_FILE}" ]; then
   grep -q "^extraargs=" "$MNT/boot/${ENV_FILE}" || echo "extraargs=quiet vt.global_cursor_default=0" | sudo tee -a "$MNT/boot/${ENV_FILE}" >/dev/null
 fi
 
-EXTRA_KERNEL_ARGS="loglevel=7 cma=256M cpuidle.off=1 net.ifnames=0 regulator_ignore_unused clk_ignore_unused"
+EXTRA_KERNEL_ARGS="loglevel=7 cma=256M net.ifnames=0 regulator_ignore_unused clk_ignore_unused"
 if [ "${BOARD_DIR}" = "radxa-a7s" ]; then
   EXTRA_KERNEL_ARGS="${EXTRA_KERNEL_ARGS} initcall_debug"
 fi
