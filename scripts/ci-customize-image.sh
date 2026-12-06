@@ -126,7 +126,7 @@ fi
 
 EXTRA_KERNEL_ARGS="loglevel=7 cma=256M net.ifnames=0 regulator_ignore_unused clk_ignore_unused"
 if [ "${BOARD_DIR}" = "radxa-a7s" ]; then
-  EXTRA_KERNEL_ARGS="loglevel=8 cma=256M net.ifnames=0 regulator_ignore_unused clk_ignore_unused initcall_debug cpuidle.off=1"
+  EXTRA_KERNEL_ARGS="loglevel=7 cma=256M net.ifnames=0 regulator_ignore_unused clk_ignore_unused cpuidle.off=1"
 fi
 if [ -f "$MNT/boot/${ENV_FILE}" ]; then
   sudo sed -i "s/^extraargs=.*/extraargs=${EXTRA_KERNEL_ARGS}/" "$MNT/boot/${ENV_FILE}"
