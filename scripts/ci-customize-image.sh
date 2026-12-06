@@ -519,6 +519,26 @@ if [ -f "$MNT$DEFAULT_BG" ]; then
   sudo rm -rf "$MNT/usr/share/backgrounds/orangepi" "$MNT/usr/share/backgrounds/orangepi-lightdm" 2>/dev/null || true
 fi
 
+# 5i. Clean up non-fatal rootfs boot warnings
+if [ -f "$MNT/etc/modules" ]; then
+  sudo sed -i -E "/^(aic8800_btlpm|pvrsrvkm)$/d" "$MNT/etc/modules"
+fi
+for mlf in "$MNT/etc/modules-load.d/"*.conf; do
+  [ -f "$mlf" ] || continue
+  sudo sed -i -E "/^(aic8800_btlpm|pvrsrvkm)$/d" "$mlf"
+done
+if [ -f "$MNT/etc/udev/rules.d/50-usb-realtek-net.rules" ]; then
+  sudo chmod 0644 "$MNT/etc/udev/rules.d/50-usb-realtek-net.rules"
+fi
+for npf in "$MNT/etc/netplan/"*.yaml; do
+  [ -f "$npf" ] || continue
+  sudo chmod 0600 "$npf"
+done
+for scf in "$MNT/etc/sysctl.d/"*.conf; do
+  [ -f "$scf" ] || continue
+  sudo sed -i -E "s|^([[:space:]]*kernel\.yama\.ptrace_scope[[:space:]]*=)|# &|" "$scf"
+done
+
 # 6. Strip private WireGuard config
 sudo rm -f "$MNT/etc/wireguard/wg0.conf" "$MNT/etc/systemd/system/multi-user.target.wants/wg-quick@wg0.service"
 
