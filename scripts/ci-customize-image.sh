@@ -239,6 +239,7 @@ DISTRIBUTION_CODENAME=${RELEASE}
 IMAGE_TYPE=${FLAVOUR}
 ARCH=arm64
 REL_EOF
+sudo ln -sf "${RELEASE_FILE}" "$MNT/etc/orangepi-release"
 
 sudo rm -rf "$MNT/etc/issue.d/"* "$MNT/usr/lib/issue.d/"* "$MNT/etc/init.d/"*orangepi* 2>/dev/null || true
 for osrel in "$MNT/etc/os-release" "$MNT/usr/lib/os-release"; do
