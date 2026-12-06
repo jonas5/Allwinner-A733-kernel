@@ -448,11 +448,26 @@ JUART_EOF
 sudo mkdir -p "$MNT/etc/systemd/system/multi-user.target.wants"
 sudo ln -sf /etc/systemd/system/journal-to-uart.service "$MNT/etc/systemd/system/multi-user.target.wants/journal-to-uart.service"
 
-# 5e. Build & install AIC8800D80 USB Wi-Fi 6 + Bluetooth kernel modules
+# 5e. Build & install AIC8800D80 (SDIO for orangepi-4-pro, USB for others) Wi-Fi 6 + BT modules
 KMOD_DIR=$(find "$MNT/lib/modules" -maxdepth 1 -mindepth 1 -type d | head -n 1)
 KVER_DIR=$(basename "${KMOD_DIR:-}")
 KDIR_SYM=$(find orangepi-build/kernel -maxdepth 2 -name Module.symvers 2>/dev/null | head -n 1 || true)
-if [ -n "$KVER_DIR" ] && [ -n "$KDIR_SYM" ] && [ -d "drivers/extra/aic8800/driver/usb" ]; then
+if [ -n "$KVER_DIR" ] && [ -n "$KDIR_SYM" ] && [ "${BOARD_DIR}" = "orangepi-4-pro" ] && [ -d "drivers/extra/aic8800/driver/sdio" ]; then
+  KDIR_SRC=$(dirname "$KDIR_SYM")
+  AIC_TMP="/tmp/aic8800_sdio_build_${BOARD_DIR}"
+  rm -rf "$AIC_TMP"
+  cp -rf drivers/extra/aic8800/driver/sdio "$AIC_TMP"
+  make -C "$KDIR_SRC" M="$AIC_TMP" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- BSP_TOP=bsp/ \
+    CONFIG_AIC_WLAN_SUPPORT=m CONFIG_AIC8800_BTLPM_SUPPORT=m \
+    CONFIG_AIC8800_WLAN_SUPPORT=m CONFIG_PLATFORM_UBUNTU=y \
+    modules -j"$(nproc)"
+  sudo mkdir -p "$MNT/lib/modules/${KVER_DIR}/kernel/drivers/net/wireless/aic8800"
+  sudo install -p -m 644 "$AIC_TMP/aic8800_bsp/aic8800_bsp.ko" "$MNT/lib/modules/${KVER_DIR}/kernel/drivers/net/wireless/aic8800/"
+  sudo install -p -m 644 "$AIC_TMP/aic8800_fdrv/aic8800_fdrv.ko" "$MNT/lib/modules/${KVER_DIR}/kernel/drivers/net/wireless/aic8800/"
+  sudo install -p -m 644 "$AIC_TMP/aic8800_btlpm/aic8800_btlpm.ko" "$MNT/lib/modules/${KVER_DIR}/kernel/drivers/net/wireless/aic8800/"
+  sudo depmod -b "$MNT" "$KVER_DIR"
+  rm -rf "$AIC_TMP"
+elif [ -n "$KVER_DIR" ] && [ -n "$KDIR_SYM" ] && [ -d "drivers/extra/aic8800/driver/usb" ]; then
   KDIR_SRC=$(dirname "$KDIR_SYM")
   AIC_TMP="/tmp/aic8800_usb_build_${BOARD_DIR}"
   rm -rf "$AIC_TMP"
