@@ -125,7 +125,7 @@ if [ -f "$MNT/boot/${ENV_FILE}" ]; then
 fi
 
 EXTRA_KERNEL_ARGS="loglevel=7 cma=256M net.ifnames=0 regulator_ignore_unused clk_ignore_unused"
-if [ "${BOARD_DIR}" = "radxa-a7s" ]; then
+if [ "${BOARD_DIR}" = "radxa-a7s" ] || [ "${BOARD_DIR}" = "radxa-a7a" ]; then
   EXTRA_KERNEL_ARGS="loglevel=7 cma=256M net.ifnames=0 regulator_ignore_unused clk_ignore_unused cpuidle.off=1"
 fi
 if [ -f "$MNT/boot/${ENV_FILE}" ]; then
