@@ -1,0 +1,40 @@
+--- a/bsp/drivers/twi/twi-sunxi.c
++++ b/bsp/drivers/twi/twi-sunxi.c
+@@ -2568,9 +2568,11 @@
+ static int sunxi_twi_clk_request(struct sunxi_twi *twi)
+ {
+ 	twi->bus_clk = devm_clk_get(twi->dev, "bus");
++	if (IS_ERR(twi->bus_clk))
++		twi->bus_clk = devm_clk_get(twi->dev, NULL);
+ 	if (IS_ERR(twi->bus_clk)) {
+ 		sunxi_err(twi->dev, "request clock failed\n");
+ 		return -EINVAL;
+ 	}
+ 
+ 	twi->reset = devm_reset_control_get(twi->dev, NULL);
+@@ -2586,6 +2588,8 @@
+ 	int err;
+ 
+ 	twi->bus_num = of_alias_get_id(np, "twi");
++	if (twi->bus_num < 0)
++		twi->bus_num = of_alias_get_id(np, "i2c");
+ 	if (twi->bus_num < 0) {
+ 		sunxi_err(twi->dev, "TWI failed to get alias id\n");
+ 		return -EINVAL;
+@@ -2661,6 +2665,8 @@
+ 
+ 	pctrl_state = pinctrl_lookup_state(twi->pctrl, name);
+ 	if (IS_ERR(pctrl_state)) {
++		if (strcmp(name, PINCTRL_STATE_DEFAULT) != 0)
++			return 0;
+ 		sunxi_err(twi->dev, "pinctrl_lookup_state(%s) failed! return %p\n",
+ 			name, pctrl_state);
+ 		return -EINVAL;
+@@ -3431,6 +3437,7 @@
+ 	{ .compatible = "allwinner,sunxi-twi-v100", .data = &sunxi_twi_v100_data },
+ 	/* For 1885/1890 */
+ 	{ .compatible = "allwinner,sunxi-twi-v101", .data = &sunxi_twi_v101_data },
++	{ .compatible = "allwinner,sun55i-a523-i2c", .data = &sunxi_twi_v101_data },
+ 	{},
+ };
+ MODULE_DEVICE_TABLE(of, sunxi_twi_match);
