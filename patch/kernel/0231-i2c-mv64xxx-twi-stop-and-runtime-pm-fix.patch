@@ -28,13 +28,15 @@
  /* Reset hardware and initialize FSM */
  static void
  mv64xxx_i2c_hw_init(struct mv64xxx_i2c_data *drv_data)
-@@ -211,13 +225,25 @@
+@@ -211,13 +225,27 @@
  			MV64XXX_I2C_REG_BRIDGE_INTR_MASK);
  	}
  
 -	writel(0, drv_data->reg_base + drv_data->reg_offsets.soft_reset);
 +	if (drv_data->irq_clear_inverted) {
 +		u32 srst;
++		writel(0, drv_data->reg_base + 0x200); /* Disable TWI_DRV_CTRL */
++		writel(0, drv_data->reg_base + 0x1c);  /* Clear TWI_EFR */
 +		writel(1, drv_data->reg_base + drv_data->reg_offsets.soft_reset);
 +		readl_poll_timeout_atomic(drv_data->reg_base + drv_data->reg_offsets.soft_reset,
 +			srst, !(srst & 1), 10, 1000);
