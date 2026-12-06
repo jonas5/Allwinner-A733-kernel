@@ -6,7 +6,7 @@
  		if (ret) {
 -			sunxi_err(chip->dev, "Set dwmac3v3-supply voltage 3300000 failed %d\n", ret);
 -			goto err_dwmac3v3;
-+			sunxi_warn(chip->dev, "Set dwmac3v3-supply voltage 3300000 skipped (%d)\n", ret);
++			sunxi_debug(chip->dev, "Set dwmac3v3-supply voltage 3300000 skipped (%d)\n", ret);
  		}
  
  		ret = regulator_enable(chip->dwmac3v3_supply);
@@ -16,7 +16,7 @@
  		if (ret) {
 -			sunxi_err(chip->dev, "Set phy3v3-supply voltage 3300000 failed %d\n", ret);
 -			goto err_phy3v3;
-+			sunxi_warn(chip->dev, "Set phy3v3-supply voltage 3300000 skipped (%d)\n", ret);
++			sunxi_debug(chip->dev, "Set phy3v3-supply voltage 3300000 skipped (%d)\n", ret);
  		}
  
  		ret = regulator_enable(chip->phy3v3_supply);
