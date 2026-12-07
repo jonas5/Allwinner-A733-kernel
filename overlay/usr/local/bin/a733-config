@@ -1,10 +1,9 @@
 #!/bin/bash
 # ==============================================================================
-# Orange Pi 4 Pro Hardware Driver Configuration Tool (orangepi-config)
-# Classic ncurses / whiptail style interface for private driver compilation & distribution.
+# Allwinner A733 Universal Board Configuration Tool (a733-config)
+# Whiptail / ncurses interface matching sbc-onboarding layout.
 #
-# Supported Hardware: Orange Pi 4 Pro (Allwinner A733 / sun60iw2)
-# Supported Modules : aic8800 (Wi-Fi 6 / BT 5.4), powervr (Rogue BXM GPU / Vulkan), all
+# Supported Boards  : Orange Pi 4 Pro, Radxa Cubie A7A, Radxa Cubie A7S, Banana Pi BPI-M8
 # ==============================================================================
 set -e
 
@@ -1344,6 +1343,141 @@ set_extlinux_loglevel() {
     log_info "Updated ${cfg}: loglevel=${lvl}$([ "$lvl" -le 1 ] && echo " + quiet"). Reboot to take effect."
 }
 
+
+detect_board_model() {
+    local model=""
+    if [ -r "${GPU_ROOT}/sys/firmware/devicetree/base/model" ]; then
+        model=$(tr -d "\0" < "${GPU_ROOT}/sys/firmware/devicetree/base/model" 2>/dev/null || true)
+    elif [ -r "/sys/firmware/devicetree/base/model" ]; then
+        model=$(tr -d "\0" < /sys/firmware/devicetree/base/model 2>/dev/null || true)
+    fi
+    if [ -z "$model" ] && [ -r "${GPU_ROOT}/etc/hostname" ]; then
+        model=$(cat "${GPU_ROOT}/etc/hostname" 2>/dev/null | tr -d "\r\n" || true)
+    fi
+    echo "${model:-Allwinner A733 SBC}"
+}
+
+# ------------------------------------------------------------------------------
+# GPU / CMA Memory Size Switcher (extlinux.conf cma= across All A733 Boards)
+# ------------------------------------------------------------------------------
+detect_extlinux_cma() {
+    local cfg
+    cfg=$(find_extlinux_conf 2>/dev/null || true)
+    if [ -z "$cfg" ]; then
+        echo "unknown (extlinux.conf not found)"
+        return 0
+    fi
+    local line cma_val
+    line=$(grep -E "^[[:space:]]*append[[:space:]]" "$cfg" | head -n 1 || true)
+    cma_val=$(echo "$line" | sed -nE "s/.*[[:space:]]cma=([^[:space:]]+).*/\1/p")
+    if [ -n "$cma_val" ]; then
+        echo "$cma_val"
+    else
+        echo "default (kernel)"
+    fi
+}
+
+normalize_cma_size() {
+    local raw
+    raw=$(echo "$1" | tr -d " \r\n" | tr "[:lower:]" "[:upper:]")
+    if [[ "$raw" =~ ^([0-9]+)G$ ]]; then
+        local gb="${BASH_REMATCH[1]}"
+        local mb=$(( gb * 1024 ))
+        if [ "$mb" -ge 64 ] && [ "$mb" -le 4096 ]; then
+            echo "${mb}M"
+            return 0
+        fi
+        return 1
+    elif [[ "$raw" =~ ^([0-9]+)M?$ ]]; then
+        local mb="${BASH_REMATCH[1]}"
+        if [ "$mb" -ge 64 ] && [ "$mb" -le 4096 ]; then
+            echo "${mb}M"
+            return 0
+        fi
+        return 1
+    fi
+    return 1
+}
+
+set_extlinux_cma() {
+    local raw_cma="$1"
+    local cma_val
+    cma_val=$(normalize_cma_size "$raw_cma") || {
+        log_error "Invalid GPU/CMA memory size: '$raw_cma'. Use 64M..4096M (e.g. 128M, 256M, 512M, 1024M)."
+        return 1
+    }
+
+    if [ "$(id -u)" -ne 0 ]; then
+        log_error "Modifying boot configuration requires root privileges (run with sudo)."
+        return 1
+    fi
+
+    local cfg
+    cfg=$(find_extlinux_conf) || {
+        log_error "extlinux.conf not found under ${GPU_ROOT}/boot/extlinux/"
+        return 1
+    }
+
+    cp -f "$cfg" "${cfg}.bak" 2>/dev/null || true
+
+    local tmp_cfg
+    tmp_cfg=$(mktemp)
+    while IFS= read -r line || [ -n "$line" ]; do
+        if [[ "$line" =~ ^[[:space:]]*append[[:space:]] ]]; then
+            if echo "$line" | grep -qE "[[:space:]]cma=[^[:space:]]+"; then
+                line=$(echo "$line" | sed -E "s/([[:space:]]cma=)[^[:space:]]+/\1${cma_val}/g")
+            else
+                line="${line} cma=${cma_val}"
+            fi
+        fi
+        printf "%s\n" "$line" >> "$tmp_cfg"
+    done < "$cfg"
+    mv -f "$tmp_cfg" "$cfg"
+    chmod 0644 "$cfg" 2>/dev/null || true
+
+    # Keep *Env.txt extraargs cma= in sync if present
+    local envf
+    for envf in "${GPU_ROOT}/boot/"*Env.txt; do
+        [ -f "$envf" ] || continue
+        if grep -qE "^extraargs=.*cma=[^[:space:]]+" "$envf" 2>/dev/null; then
+            sed -i -E "s/(^extraargs=.*cma=)[^[:space:]]+/\1${cma_val}/" "$envf"
+        fi
+    done
+
+    sync || true
+    log_info "Updated ${cfg}: cma=${cma_val}. Reboot to take effect."
+}
+
+ui_gpu_memory_menu() {
+    calc_dimensions
+    local cur_cma
+    cur_cma=$(detect_extlinux_cma)
+    local sel
+    sel=$($UI_TOOL --title "GPU / CMA Memory Size (extlinux.conf)" \
+        --menu "Current CMA / GPU Memory: ${cur_cma}\nSelect contiguous memory reserved for GPU, VPU & Display (all A733 boards):" \
+        19 78 7 \
+        "128M"   "128 MB  - Minimal (more RAM for system, light headless/2D)" \
+        "256M"   "256 MB  - Default (recommended for desktop & standard 3D)" \
+        "384M"   "384 MB  - Balanced (desktop + hardware video decode)" \
+        "512M"   "512 MB  - High (heavy Vulkan/Zink, 4K decode & multi-display)" \
+        "768M"   "768 MB  - Extra High (large textures / multi-context GPU)" \
+        "1024M"  "1024 MB - Maximum (1 GB CMA reservation)" \
+        "CUSTOM" "Enter custom CMA size in MB (64M - 4096M)" \
+        3>&1 1>&2 2>&3) || return 0
+
+    if [ "$sel" = "CUSTOM" ]; then
+        sel=$($UI_TOOL --title "Custom GPU / CMA Memory Size" \
+            --inputbox "Enter CMA memory size in MB (e.g. 256M, 512M, 1024M):" \
+            10 64 "$cur_cma" 3>&1 1>&2 2>&3) || return 0
+    fi
+
+    if set_extlinux_cma "$sel"; then
+        $UI_TOOL --title "GPU / CMA Memory Updated" --msgbox "extlinux.conf CMA / GPU memory set to: $(normalize_cma_size "$sel")\n\nReboot for the new memory reservation to take effect." 9 66
+    else
+        $UI_TOOL --title "GPU / CMA Update Failed" --msgbox "Failed to update extlinux.conf cma=${sel}.\nCheck permissions or /boot/extlinux/extlinux.conf." 9 66
+    fi
+}
+
 ui_loglevel_menu() {
     calc_dimensions
     local cur_lvl
@@ -1583,66 +1717,39 @@ ui_offline_bundle_menu() {
     run_module_workflow "$selected_mod" "$hwid" "$kernel" "$payment_id" "$backend" 1 0
 }
 
-ui_main_menu() {
+ui_advanced_menu() {
     while :; do
         calc_dimensions
-        local cur_hwid
-        local cur_kver
-        local cur_backend
+        local cur_hwid cur_kver
         cur_hwid=$(detect_hwid)
         cur_kver=$(detect_kernel)
-        cur_backend=$(detect_backend_url)
-
-        local title="Orange Pi 4 Pro Driver Configuration Tool (orangepi-config)"
-        local menu_desc="SoC: Allwinner A733 | Kernel: $cur_kver | SID: ${cur_hwid:0:8}...\nSelect an action:"
 
         local choice
-        choice=$($UI_TOOL --title "$title" \
-            --menu "$menu_desc" "$WT_HEIGHT" "$WT_WIDTH" "$WT_MENU_HEIGHT" \
+        choice=$($UI_TOOL --title "Driver Modules & Backend (Advanced)" \
+            --menu "Kernel: ${cur_kver} | SID: ${cur_hwid:0:8}...\nSelect an action:" \
+            "$WT_HEIGHT" "$WT_WIDTH" "$WT_MENU_HEIGHT" \
             "1" "Activate AIC8800 Wi-Fi 6 & Bluetooth 5.4 Subsystem" \
             "2" "Activate PowerVR Rogue BXM-4-64 GPU & Mesa Vulkan 1.2" \
             "3" "Activate All Modules (Full Driver Pack)" \
             "4" "Download Offline USB Driver Bundle (Sneakernet / No Network)" \
             "5" "Re-compile / Upgrade Drivers for New Kernel" \
-            "6" "System Diagnostics & Installed Driver Status" \
-            "7" "Backend Server URL Configuration" \
-            "8" "Payment License Token Settings" \
-            "9" "Hardware 128-bit SoC eFuse SID Settings" \
-            "10" "Launch Standalone Python Curses Interface" \
-            "11" "Switch GPU / Mesa Driver (Mesa / PowerVR Vulkan / Zink+PVR)" \
-            "12" "Boot Kernel Verbosity / Logging (extlinux.conf loglevel 8..0)" \
-            "0" "Exit a733-config" \
+            "6" "Backend Server URL Configuration" \
+            "7" "Payment License Token Settings" \
+            "8" "Hardware 128-bit SoC eFuse SID Settings" \
+            "9" "Launch Standalone Python Curses Interface" \
+            "0" "Back to Main Menu" \
             3>&1 1>&2 2>&3) || break
 
         case "$choice" in
-            1)
-                ui_activate_module_dialog "aic8800" "AIC8800 Wi-Fi 6 & Bluetooth 5.4"
-                ;;
-            2)
-                ui_activate_module_dialog "powervr" "PowerVR Rogue BXM GPU & Vulkan 1.2"
-                ;;
-            3)
-                ui_activate_module_dialog "all" "All Modules (Full Driver Pack)"
-                ;;
-            4)
-                ui_offline_bundle_menu
-                ;;
-            5)
-                ui_recompile_kernel_menu
-                ;;
-            6)
-                ui_diagnostics_screen
-                ;;
-            7)
-                ui_configure_backend
-                ;;
-            8)
-                ui_configure_payment
-                ;;
+            1) ui_activate_module_dialog "aic8800" "AIC8800 Wi-Fi 6 & Bluetooth 5.4" ;;
+            2) ui_activate_module_dialog "powervr" "PowerVR Rogue BXM GPU & Vulkan 1.2" ;;
+            3) ui_activate_module_dialog "all" "All Modules (Full Driver Pack)" ;;
+            4) ui_offline_bundle_menu ;;
+            5) ui_recompile_kernel_menu ;;
+            6) ui_configure_backend ;;
+            7) ui_configure_payment ;;
+            8) ui_configure_hwid ;;
             9)
-                ui_configure_hwid
-                ;;
-            10)
                 local curses_script
                 curses_script="$(dirname "$0")/orangepi-curses.py"
                 [ -f "$curses_script" ] || curses_script="/usr/local/bin/orangepi-curses.py"
@@ -1652,18 +1759,58 @@ ui_main_menu() {
                     $UI_TOOL --title "File Not Found" --msgbox "Python curses interface script not found:\n$curses_script" 8 60
                 fi
                 ;;
-            11)
-                ui_gpu_driver_menu
-                ;;
-            12)
-                ui_loglevel_menu
-                ;;
-            0)
-                break
-                ;;
-            *)
-                break
-                ;;
+            0) break ;;
+            *) break ;;
+        esac
+    done
+}
+
+ui_main_menu() {
+    while :; do
+        calc_dimensions
+        local board_model cur_kver cur_gpu cur_cma cur_lvl
+        board_model=$(detect_board_model)
+        cur_kver=$(detect_kernel)
+        cur_gpu=$(detect_active_gpu_profile)
+        cur_cma=$(detect_extlinux_cma)
+        cur_lvl=$(detect_extlinux_loglevel)
+
+        local title="${board_model} Setup (a733-config)"
+        local menu_desc="Board: ${board_model} | Kernel: ${cur_kver}\nGPU: ${cur_gpu} | CMA: ${cur_cma} | Loglevel: ${cur_lvl}\n\nSelect a configuration option:"
+
+        if [ "$UI_TOOL" = "text" ]; then
+            echo "======================================================================"
+            echo "  $title"
+            echo "  GPU: $cur_gpu | CMA: $cur_cma | Loglevel: $cur_lvl"
+            echo "======================================================================"
+            echo "  1) GPU / Mesa Userspace Driver"
+            echo "  2) GPU / CMA Memory Size (extlinux.conf)"
+            echo "  3) Boot Kernel Verbosity (extlinux.conf loglevel)"
+            echo "  4) System Diagnostics & Driver Status"
+            echo "  5) Driver Modules & Backend (Advanced)"
+            echo "  0) Exit"
+            read -r -p "Select [0-5]: " choice
+        else
+            local choice
+            choice=$($UI_TOOL --title "$title" \
+                --menu "$menu_desc" "$WT_HEIGHT" "$WT_WIDTH" "$WT_MENU_HEIGHT" \
+                "1" "GPU / Mesa Driver         (${cur_gpu})" \
+                "2" "GPU / CMA Memory Size     (${cur_cma})" \
+                "3" "Boot Kernel Verbosity     (loglevel=${cur_lvl})" \
+                "4" "System Diagnostics & Installed Driver Status" \
+                "5" "Driver Modules & Backend  (AIC8800 / PowerVR / Offline)" \
+                "0" "Exit a733-config" \
+                3>&1 1>&2 2>&3) || break
+        fi
+
+        case "$choice" in
+            1) ui_gpu_driver_menu ;;
+            2) ui_gpu_memory_menu ;;
+            3) ui_loglevel_menu ;;
+            4) ui_diagnostics_screen ;;
+            5) ui_advanced_menu ;;
+            0) break ;;
+            *) break ;;
         esac
     done
 }
@@ -1690,6 +1837,8 @@ Non-Interactive / Automation Options:
                               'mesa-26.3.0-pvr-zink' (zink-pvr), 'mesa-25.0.7-pvr-zink-kmsro' (mesa25)
       --gpu-pack-dir <path>   Directory containing GPU/Mesa tarballs
       --gpu-status            Show active GPU userspace driver profile
+      --gpu-mem <size>        Set extlinux.conf GPU/CMA memory size (e.g. 128M, 256M, 512M, 1024M)
+      --gpu-mem-status        Show current extlinux.conf GPU/CMA memory size (alias: --cma-status)
       --loglevel <level>      Set extlinux.conf kernel loglevel: 8 (debug), 7 (high), 6 (medium),
                               5 (low), 4 (minimal), 1 (silent), 0 (off)
       --loglevel-status       Show current extlinux.conf kernel loglevel
@@ -1745,6 +1894,8 @@ CLI_GPU_DRIVER=""
 DO_GPU_STATUS=0
 CLI_LOGLEVEL=""
 DO_LOGLEVEL_STATUS=0
+CLI_GPU_MEM=""
+DO_GPU_MEM_STATUS=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -1826,6 +1977,16 @@ while [ $# -gt 0 ]; do
             NON_INTERACTIVE=1
             shift
             ;;
+        --gpu-mem|--cma)
+            CLI_GPU_MEM="$2"
+            NON_INTERACTIVE=1
+            shift 2
+            ;;
+        --gpu-mem-status|--cma-status)
+            DO_GPU_MEM_STATUS=1
+            NON_INTERACTIVE=1
+            shift
+            ;;
         --status)
             DO_STATUS=1
             NON_INTERACTIVE=1
@@ -1879,6 +2040,20 @@ fi
 # Handle --loglevel
 if [ -n "$CLI_LOGLEVEL" ]; then
     set_extlinux_loglevel "$CLI_LOGLEVEL"
+    exit $?
+fi
+
+# Handle --gpu-mem-status
+if [ "$DO_GPU_MEM_STATUS" -eq 1 ]; then
+    EXT_CFG=$(find_extlinux_conf 2>/dev/null || true)
+    echo "extlinux.conf: ${EXT_CFG:-not found}"
+    echo "Active GPU/CMA memory: $(detect_extlinux_cma)"
+    exit 0
+fi
+
+# Handle --gpu-mem
+if [ -n "$CLI_GPU_MEM" ]; then
+    set_extlinux_cma "$CLI_GPU_MEM"
     exit $?
 fi
 
