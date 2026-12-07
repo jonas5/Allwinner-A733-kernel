@@ -369,6 +369,13 @@ if [ -n "${KVER_DIR:-}" ] && [ -n "${KDIR_SYM:-}" ] && [ -d "drivers/extra/reboo
   rm -rf "$RF_TMP"
 fi
 
+# Install a733-config (GPU driver switcher & extlinux.conf loglevel tool)
+if [ -f "overlay/usr/local/bin/a733-config" ]; then
+  sudo mkdir -p "$MNT/usr/local/bin"
+  sudo cp -f "overlay/usr/local/bin/a733-config" "$MNT/usr/local/bin/a733-config"
+  sudo chmod 0755 "$MNT/usr/local/bin/a733-config"
+fi
+
 # Xorg sunxi-drm modesetting config
 if [ -f "overlay/etc/X11/xorg.conf.d/20-modesetting.conf" ]; then
   sudo mkdir -p "$MNT/etc/X11/xorg.conf.d"

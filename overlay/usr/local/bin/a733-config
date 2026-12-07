@@ -783,7 +783,7 @@ EOF_OFFLINE_README
                 mkdir -p "$libdir" /usr/share/vulkan/icd.d
                 cp -f "${pkg_root}/userland/powervr/"*.so "$libdir/" 2>/dev/null || true
                 cp -f "${pkg_root}/userland/powervr/powervr_mesa_icd.json" /usr/share/vulkan/icd.d/ 2>/dev/null || true
-                command -v ldconfig >/dev/null 2>&1 && ldconfig 2>/dev/null || true
+                if [ -z "$GPU_ROOT" ] && command -v ldconfig >/dev/null 2>&1; then ldconfig; fi 2>/dev/null || true
             fi
         } > "$install_log" 2>&1 && install_success=1 || install_success=0
     fi
@@ -906,10 +906,11 @@ get_diagnostics_report() {
         report+="   [-] PowerVR Rogue FW: /lib/firmware/powervr/ (Missing)\n"
     fi
 
-    if [ -f /usr/share/vulkan/icd.d/powervr_mesa_icd.json ]; then
-        report+="   [✓] Vulkan 1.2 ICD  : /usr/share/vulkan/icd.d/powervr_mesa_icd.json (Present)\n"
+    report+="   [*] Active GPU Stack : $(detect_active_gpu_profile)\n"
+    if [ -f ${GPU_USR}/share/vulkan/icd.d/powervr_mesa_icd.json ]; then
+        report+="   [✓] Vulkan 1.2 ICD  : ${GPU_USR}/share/vulkan/icd.d/powervr_mesa_icd.json (Present)\n"
     else
-        report+="   [-] Vulkan 1.2 ICD  : /usr/share/vulkan/icd.d/powervr_mesa_icd.json (Not registered)\n"
+        report+="   [-] Vulkan 1.2 ICD  : ${GPU_USR}/share/vulkan/icd.d/powervr_mesa_icd.json (Not registered)\n"
     fi
     report+="\n"
 
@@ -933,6 +934,439 @@ get_diagnostics_report() {
 # ------------------------------------------------------------------------------
 # Interactive TUI Screens (Raspi-config Whiptail Style)
 # ------------------------------------------------------------------------------
+
+# ------------------------------------------------------------------------------
+# Local GPU / Mesa Userspace Profile Switcher (Stock / Mesa 25.0.7 / Zink+PVR)
+# ------------------------------------------------------------------------------
+GPU_ROOT=""
+GPU_STATE_DIR="/etc/a733-gpu"
+GPU_OPT_DIR="/opt/a733-gpu"
+GPU_ACTIVE_LINK="${GPU_OPT_DIR}/active"
+GPU_PACK_DIR_OVERRIDE=""
+
+gpu_init_paths() {
+    GPU_STATE_DIR="${GPU_ROOT}/etc/a733-gpu"
+    GPU_OPT_DIR="${GPU_ROOT}/opt/a733-gpu"
+    GPU_ACTIVE_LINK="${GPU_OPT_DIR}/active"
+    GPU_ETC="${GPU_ROOT}/etc"
+    GPU_USR="${GPU_ROOT}/usr"
+}
+gpu_init_paths
+
+detect_active_gpu_profile() {
+    if [ -f "${GPU_STATE_DIR}/active-driver" ]; then
+        cat "${GPU_STATE_DIR}/active-driver" 2>/dev/null | tr -d " \r\n"
+    elif [ -L "$GPU_ACTIVE_LINK" ]; then
+        basename "$(dirname "$(readlink "$GPU_ACTIVE_LINK")")"
+    else
+        echo "stock"
+    fi
+}
+
+find_gpu_tarball() {
+    local name="$1"
+    local search_dirs=()
+    [ -n "$GPU_PACK_DIR_OVERRIDE" ] && search_dirs+=("$GPU_PACK_DIR_OVERRIDE")
+    search_dirs+=(
+        "${GPU_OPT_DIR}/packs"
+        "/usr/local/share/a733-gpu"
+        "/srv/drivers/mesa"
+        "/srv/drivers/private-driver-pack"
+        "/srv/drivers/gpu-bundle"
+    )
+    local d
+    for d in "${search_dirs[@]}"; do
+        if [ -f "${d}/${name}" ]; then
+            echo "${d}/${name}"
+            return 0
+        fi
+    done
+    if [ -z "$GPU_ROOT" ] && command -v curl >/dev/null 2>&1; then
+        local dl_dir="${GPU_OPT_DIR}/packs"
+        local url="https://drivers.raccoon.ing/${name}"
+        mkdir -p "$dl_dir"
+        log_info "Downloading ${name} from ${url}..." >&2
+        if curl -fsSL --connect-timeout 5 "$url" -o "${dl_dir}/${name}.tmp"; then
+            if curl -fsSL --connect-timeout 5 "${url}.sha256" -o "${dl_dir}/${name}.sha256.tmp" 2>/dev/null; then
+                local expected actual
+                expected=$(awk "{print \$1}" "${dl_dir}/${name}.sha256.tmp")
+                actual=$(sha256sum "${dl_dir}/${name}.tmp" | awk "{print \$1}")
+                if [ -n "$expected" ] && [ "$expected" != "$actual" ]; then
+                    log_error "SHA256 mismatch for ${name}: expected $expected, got $actual"
+                    rm -f "${dl_dir}/${name}.tmp" "${dl_dir}/${name}.sha256.tmp"
+                    return 1
+                fi
+                mv -f "${dl_dir}/${name}.sha256.tmp" "${dl_dir}/${name}.sha256"
+            fi
+            mv -f "${dl_dir}/${name}.tmp" "${dl_dir}/${name}"
+            echo "${dl_dir}/${name}"
+            return 0
+        fi
+        rm -f "${dl_dir}/${name}.tmp" "${dl_dir}/${name}.sha256.tmp"
+    fi
+    return 1
+}
+
+ensure_powervr_system_integration() {
+    local udev_src="" svc_src=""
+    udev_src=$(find_gpu_tarball "90-powervr-drm.rules" || true)
+    svc_src=$(find_gpu_tarball "powervr-load.service" || true)
+    if [ -n "$udev_src" ] && [ -d ${GPU_ETC}/udev/rules.d ]; then
+        cp -f "$udev_src" ${GPU_ETC}/udev/rules.d/90-powervr-drm.rules 2>/dev/null || true
+    elif [ ! -f ${GPU_ETC}/udev/rules.d/90-powervr-drm.rules ] && [ -d ${GPU_ETC}/udev/rules.d ]; then
+        cat << 'UDEV_EOF' > ${GPU_ETC}/udev/rules.d/90-powervr-drm.rules
+SUBSYSTEM=="drm", KERNEL=="card[1-9]*", KERNELS=="1800000.gpu", TAG+="mutter-device-ignore", TAG-="master-of-seat"
+SUBSYSTEM=="drm", KERNEL=="card0", TAG+="mutter-device-disable-kms-modifiers"
+UDEV_EOF
+    fi
+    if [ -n "$svc_src" ] && [ -d ${GPU_ETC}/systemd/system ]; then
+        cp -f "$svc_src" ${GPU_ETC}/systemd/system/powervr-load.service 2>/dev/null || true
+    fi
+}
+
+normalize_gpu_profile() {
+    case "$(echo "$1" | tr '[:upper:]' '[:lower:]')" in
+        stock|distro|default|none|llvmpipe|mesa) echo "stock" ;;
+        powervr_vulkan|powervr-vulkan|powervr|vulkan|pvr-vulkan|vk) echo "powervr_vulkan" ;;
+        mesa25|mesa-25|mesa-25.0.7|25.0.7|kmsro|mesa-25.0.7-pvr-zink-kmsro) echo "mesa25" ;;
+        zink|pvr|zink-pvr|mesa26|mesa-26|mesa-26.3.0|26.3.0|dockseed|mesa-26.3.0-pvr-zink) echo "zink-pvr" ;;
+        *) return 1 ;;
+    esac
+}
+
+switch_gpu_driver_profile() {
+    local raw_profile="$1"
+    local profile
+    profile=$(normalize_gpu_profile "$raw_profile") || {
+        log_error "Unknown GPU profile: '$raw_profile'. Use: mesa (stock), powervr_vulkan, mesa-26.3.0-pvr-zink (zink-pvr), mesa-25.0.7-pvr-zink-kmsro (mesa25)"
+        return 1
+    }
+
+    if [ "$(id -u)" -ne 0 ]; then
+        log_error "Switching system GPU drivers requires root privileges (run with sudo)."
+        return 1
+    fi
+
+    mkdir -p "$GPU_STATE_DIR" "${GPU_OPT_DIR}/profiles" "${GPU_OPT_DIR}/disabled-icd" "${GPU_USR}/share/vulkan/icd.d" "${GPU_USR}/share/glvnd/egl_vendor.d"
+
+    if [ "$profile" = "stock" ]; then
+        log_info "Switching GPU userspace profile to: stock (Distro Default Mesa)..."
+        rm -f "$GPU_ACTIVE_LINK" \
+              ${GPU_ETC}/ld.so.conf.d/00-a733-mesa.conf \
+              ${GPU_ETC}/environment.d/90-a733-gpu.conf \
+              ${GPU_ETC}/profile.d/90-a733-gpu.sh \
+              ${GPU_ETC}/chromium.d/powervr-vulkan
+        rm -f ${GPU_USR}/share/drirc.d/00-pvr-defaults.conf
+        for icd in ${GPU_USR}/share/vulkan/icd.d/powervr_mesa_icd*.json; do
+            [ -f "$icd" ] && mv -f "$icd" "${GPU_OPT_DIR}/disabled-icd/"
+        done
+        echo "stock" > "${GPU_STATE_DIR}/active-driver"
+        if [ -z "$GPU_ROOT" ] && command -v ldconfig >/dev/null 2>&1; then ldconfig; fi
+        log_info "Activated stock distro Mesa (mesa). Restart display-manager or reboot to apply."
+        return 0
+    fi
+
+    if [ "$profile" = "powervr_vulkan" ]; then
+        local profile_dir="${GPU_OPT_DIR}/profiles/powervr_vulkan"
+        local vk_tb
+        vk_tb=$(find_gpu_tarball "powervr_vulkan.tar.gz") || {
+            log_error "Tarball not found: powervr_vulkan.tar.gz (searched /opt/a733-gpu/packs, /srv/drivers/gpu-bundle, --gpu-pack-dir)"
+            return 1
+        }
+        log_info "Staging powervr_vulkan from ${vk_tb} -> ${profile_dir}..."
+        rm -rf "$profile_dir"
+        mkdir -p "${profile_dir}/usr/lib/aarch64-linux-gnu" "${GPU_USR}/share/drirc.d"
+        local vk_tmp
+        vk_tmp=$(mktemp -d)
+        tar -xzf "$vk_tb" -C "$vk_tmp"
+        cp -af "$vk_tmp/"*.so* "${profile_dir}/usr/lib/aarch64-linux-gnu/" 2>/dev/null || true
+        if [ -f "$vk_tmp/libdisplay-info3.deb" ] && command -v dpkg-deb >/dev/null 2>&1; then
+            dpkg-deb -x "$vk_tmp/libdisplay-info3.deb" "$vk_tmp/deb"
+            cp -af "$vk_tmp/deb/usr/lib/aarch64-linux-gnu/"libdisplay-info* "${profile_dir}/usr/lib/aarch64-linux-gnu/" 2>/dev/null || true
+        fi
+        if [ -f "$vk_tmp/00-pvr-defaults.conf" ]; then
+            cp -f "$vk_tmp/00-pvr-defaults.conf" "${GPU_USR}/share/drirc.d/00-pvr-defaults.conf"
+        fi
+        rm -rf "$vk_tmp"
+
+        mkdir -p "${GPU_ETC}/ld.so.conf.d" "${GPU_ETC}/environment.d" "${GPU_ETC}/profile.d" "${GPU_ETC}/chromium.d" "${GPU_ETC}/udev/rules.d" "${GPU_ETC}/systemd/system"
+        ln -sfn "/opt/a733-gpu/profiles/powervr_vulkan/usr" "$GPU_ACTIVE_LINK"
+        printf "%s\n" "/opt/a733-gpu/active/lib/aarch64-linux-gnu" > "${GPU_ETC}/ld.so.conf.d/00-a733-mesa.conf"
+        cat << ENV_EOF > ${GPU_ETC}/environment.d/90-a733-gpu.conf
+VK_ICD_FILENAMES=${GPU_USR}/share/vulkan/icd.d/powervr_mesa_icd.json
+ENV_EOF
+        cat << PROF_EOF > ${GPU_ETC}/profile.d/90-a733-gpu.sh
+export VK_ICD_FILENAMES="${GPU_USR}/share/vulkan/icd.d/powervr_mesa_icd.json"
+PROF_EOF
+        chmod 0644 ${GPU_ETC}/profile.d/90-a733-gpu.sh
+
+        rm -f ${GPU_USR}/share/vulkan/icd.d/powervr_mesa_icd.*.json
+        cat << ICD_EOF > ${GPU_USR}/share/vulkan/icd.d/powervr_mesa_icd.json
+{
+    "file_format_version": "1.0.1",
+    "ICD": {
+        "library_path": "/opt/a733-gpu/active/lib/aarch64-linux-gnu/libvulkan_powervr_mesa.so",
+        "api_version": "1.4.354"
+    }
+}
+ICD_EOF
+        cat << CHROM_EOF > ${GPU_ETC}/chromium.d/powervr-vulkan
+export PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1
+export VK_ICD_FILENAMES=${GPU_USR}/share/vulkan/icd.d/powervr_mesa_icd.json
+export MESA_GLES_VERSION_OVERRIDE=3.0
+CHROM_EOF
+        ensure_powervr_system_integration
+        echo "powervr_vulkan" > "${GPU_STATE_DIR}/active-driver"
+        if [ -z "$GPU_ROOT" ] && command -v ldconfig >/dev/null 2>&1; then ldconfig; fi
+        log_info "Activated GPU profile: powervr_vulkan -> ${GPU_ACTIVE_LINK}"
+        return 0
+    fi
+
+    local profile_dir="${GPU_OPT_DIR}/profiles/${profile}"
+    local tar_name=""
+    if [ "$profile" = "mesa25" ]; then
+        tar_name="mesa-25.0.7-pvr-zink-kmsro-aarch64.tar.gz"
+    else
+        tar_name="mesa-26.3.0-pvr-zink-aarch64.tar.gz"
+    fi
+
+    local tb
+    tb=$(find_gpu_tarball "$tar_name") || {
+        log_error "Tarball not found: $tar_name (searched /opt/a733-gpu/packs, /srv/drivers/mesa, --gpu-pack-dir)"
+        return 1
+    }
+
+    log_info "Staging ${profile} from ${tb} -> ${profile_dir}..."
+    rm -rf "$profile_dir"
+    mkdir -p "$profile_dir"
+    tar -xzf "$tb" -C "$profile_dir"
+
+    if [ "$profile" = "mesa25" ] && [ ! -f "${profile_dir}/usr/lib/aarch64-linux-gnu/libvulkan_powervr_mesa.so" ]; then
+        local vk_tb
+        vk_tb=$(find_gpu_tarball "powervr_vulkan.tar.gz" || true)
+        if [ -n "$vk_tb" ]; then
+            local vk_tmp
+            vk_tmp=$(mktemp -d)
+            tar -xzf "$vk_tb" -C "$vk_tmp"
+            cp -af "$vk_tmp/"*.so* "${profile_dir}/usr/lib/aarch64-linux-gnu/" 2>/dev/null || true
+            if [ -f "$vk_tmp/libdisplay-info3.deb" ] && command -v dpkg-deb >/dev/null 2>&1; then
+                dpkg-deb -x "$vk_tmp/libdisplay-info3.deb" "$vk_tmp/deb"
+                cp -af "$vk_tmp/deb/usr/lib/aarch64-linux-gnu/"libdisplay-info* "${profile_dir}/usr/lib/aarch64-linux-gnu/" 2>/dev/null || true
+            fi
+            rm -rf "$vk_tmp"
+        fi
+    fi
+
+    [ -d "${profile_dir}/usr" ] || {
+        log_error "Invalid Mesa archive layout in ${tb} (missing ./usr directory)."
+        return 1
+    }
+
+    local libdir="${profile_dir}/usr/lib/aarch64-linux-gnu"
+    if [ -d "${libdir}/dri" ]; then
+        ln -sf libdril_dri.so "${libdir}/dri/sunxi-drm_dri.so"
+        ln -sf libdril_dri.so "${libdir}/dri/sun60i-kms_dri.so"
+        ln -sf libdril_dri.so "${libdir}/dri/pvr_dri.so"
+        ln -sf libdril_dri.so "${libdir}/dri/powervr_dri.so"
+    fi
+    if [ -d "${libdir}/gbm" ]; then
+        ln -sf dri_gbm.so "${libdir}/gbm/sunxi-drm_gbm.so"
+        ln -sf dri_gbm.so "${libdir}/gbm/sun60i-kms_gbm.so"
+        ln -sf dri_gbm.so "${libdir}/gbm/pvr_gbm.so"
+        ln -sf dri_gbm.so "${libdir}/gbm/powervr_gbm.so"
+    fi
+
+    mkdir -p "${GPU_ETC}/ld.so.conf.d" "${GPU_ETC}/environment.d" "${GPU_ETC}/profile.d" "${GPU_ETC}/chromium.d" "${GPU_ETC}/udev/rules.d" "${GPU_ETC}/systemd/system"
+    ln -sfn "/opt/a733-gpu/profiles/${profile}/usr" "$GPU_ACTIVE_LINK"
+    printf "%s\n" "/opt/a733-gpu/active/lib/aarch64-linux-gnu" > "${GPU_ETC}/ld.so.conf.d/00-a733-mesa.conf"
+    cat << ENV_EOF > ${GPU_ETC}/environment.d/90-a733-gpu.conf
+LIBGL_DRIVERS_PATH=/opt/a733-gpu/active/lib/aarch64-linux-gnu/dri
+GBM_BACKENDS_PATH=/opt/a733-gpu/active/lib/aarch64-linux-gnu/gbm
+VK_ICD_FILENAMES=${GPU_USR}/share/vulkan/icd.d/powervr_mesa_icd.json
+ENV_EOF
+
+    cat << PROF_EOF > ${GPU_ETC}/profile.d/90-a733-gpu.sh
+export LIBGL_DRIVERS_PATH="/opt/a733-gpu/active/lib/aarch64-linux-gnu/dri"
+export GBM_BACKENDS_PATH="/opt/a733-gpu/active/lib/aarch64-linux-gnu/gbm"
+export VK_ICD_FILENAMES="${GPU_USR}/share/vulkan/icd.d/powervr_mesa_icd.json"
+PROF_EOF
+    chmod 0644 ${GPU_ETC}/profile.d/90-a733-gpu.sh
+
+    local vk_api="1.2.0"
+    [ "$profile" = "zink-pvr" ] && vk_api="1.4.363"
+    rm -f ${GPU_USR}/share/vulkan/icd.d/powervr_mesa_icd.*.json
+    cat << ICD_EOF > ${GPU_USR}/share/vulkan/icd.d/powervr_mesa_icd.json
+{
+    "ICD": {
+        "api_version": "${vk_api}",
+        "library_arch": "64",
+        "library_path": "/opt/a733-gpu/active/lib/aarch64-linux-gnu/libvulkan_powervr_mesa.so"
+    },
+    "file_format_version": "1.0.1"
+}
+ICD_EOF
+
+    if [ -f "${profile_dir}/usr/share/glvnd/egl_vendor.d/50_mesa.json" ]; then
+        cp -f "${profile_dir}/usr/share/glvnd/egl_vendor.d/50_mesa.json" "${GPU_USR}/share/glvnd/egl_vendor.d/50_mesa.json"
+    fi
+
+    cat << CHROM_EOF > ${GPU_ETC}/chromium.d/powervr-vulkan
+export PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1
+export VK_ICD_FILENAMES=${GPU_USR}/share/vulkan/icd.d/powervr_mesa_icd.json
+export MESA_GLES_VERSION_OVERRIDE=3.0
+CHROM_EOF
+
+    ensure_powervr_system_integration
+    echo "$profile" > "${GPU_STATE_DIR}/active-driver"
+    if [ -z "$GPU_ROOT" ] && command -v ldconfig >/dev/null 2>&1; then ldconfig; fi
+    log_info "Activated GPU profile: ${profile} -> ${GPU_ACTIVE_LINK}"
+}
+
+ui_gpu_driver_menu() {
+    calc_dimensions
+    local cur_prof
+    cur_prof=$(detect_active_gpu_profile)
+    local sel
+    sel=$($UI_TOOL --title "GPU / Mesa Userspace Driver Switcher" \
+        --menu "Current GPU profile: ${cur_prof}\nSelect the active userspace graphics stack:" \
+        17 78 4 \
+        "stock" "Mesa (Stock Distro Mesa / Revert overrides)" \
+        "powervr_vulkan" "PowerVR Vulkan (Rogue BXM Vulkan ICD + Distro Mesa)" \
+        "zink-pvr" "Mesa 26.3.0-pvr-zink (DockSeed pco/pvr + zink + sunxi-drm)" \
+        "mesa25" "Mesa 25.0.7-pvr-zink-kmsro (pvr + zink + sunxi-drm KMSRO)" \
+        3>&1 1>&2 2>&3) || return 0
+    if switch_gpu_driver_profile "$sel"; then
+        $UI_TOOL --title "GPU Profile Switched" --msgbox "Active GPU profile set to: $sel\n\nPlease reboot or restart your display manager to reload libraries." 9 66
+    else
+        $UI_TOOL --title "GPU Switch Failed" --msgbox "Failed to switch GPU profile to: $sel\nCheck tarball availability or permissions." 9 66
+    fi
+}
+
+
+# ------------------------------------------------------------------------------
+# Boot Kernel Verbosity / extlinux.conf Loglevel Switcher (All A733 Boards)
+# ------------------------------------------------------------------------------
+find_extlinux_conf() {
+    local candidate
+    for candidate in "${GPU_ROOT}/boot/extlinux/extlinux.conf" "${GPU_ROOT}/boot/boot/extlinux/extlinux.conf"; do
+        if [ -f "$candidate" ]; then
+            echo "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+detect_extlinux_loglevel() {
+    local cfg
+    cfg=$(find_extlinux_conf 2>/dev/null || true)
+    if [ -z "$cfg" ]; then
+        echo "unknown (extlinux.conf not found)"
+        return 0
+    fi
+    local line lvl quiet_flag=""
+    line=$(grep -E "^[[:space:]]*append[[:space:]]" "$cfg" | head -n 1 || true)
+    lvl=$(echo "$line" | sed -nE "s/.*[[:space:]]loglevel=([0-9]+).*/\1/p")
+    echo "$line" | grep -qE "(^|[[:space:]])quiet([[:space:]]|$)" && quiet_flag=" + quiet"
+    if [ -n "$lvl" ]; then
+        echo "${lvl}${quiet_flag}"
+    else
+        echo "default${quiet_flag}"
+    fi
+}
+
+normalize_loglevel() {
+    case "$(echo "$1" | tr '[:upper:]' '[:lower:]')" in
+        8|debug|max|trace) echo "8" ;;
+        7|high|verbose|info) echo "7" ;;
+        6|medium|med|normal|notice) echo "6" ;;
+        5|low|warn|warning) echo "5" ;;
+        4|minimal|min|error|err) echo "4" ;;
+        3|crit) echo "3" ;;
+        2|alert) echo "2" ;;
+        1|quiet|silent) echo "1" ;;
+        0|off|emerg|emergency) echo "0" ;;
+        *) return 1 ;;
+    esac
+}
+
+set_extlinux_loglevel() {
+    local raw_lvl="$1"
+    local lvl
+    lvl=$(normalize_loglevel "$raw_lvl") || {
+        log_error "Invalid loglevel: '$raw_lvl'. Use 8 (debug), 7 (high), 6 (medium), 5 (low), 4 (minimal), 1 (silent), or 0 (off)."
+        return 1
+    }
+
+    if [ "$(id -u)" -ne 0 ]; then
+        log_error "Modifying boot configuration requires root privileges (run with sudo)."
+        return 1
+    fi
+
+    local cfg
+    cfg=$(find_extlinux_conf) || {
+        log_error "extlinux.conf not found under ${GPU_ROOT}/boot/extlinux/"
+        return 1
+    }
+
+    cp -f "$cfg" "${cfg}.bak" 2>/dev/null || true
+
+    local tmp_cfg
+    tmp_cfg=$(mktemp)
+    while IFS= read -r line || [ -n "$line" ]; do
+        if [[ "$line" =~ ^[[:space:]]*append[[:space:]] ]]; then
+            # Strip existing quiet token so we control it cleanly
+            line=$(echo "$line" | sed -E "s/[[:space:]]+quiet([[:space:]]|$)/\1/g")
+            if echo "$line" | grep -qE "[[:space:]]loglevel=[0-9]+"; then
+                line=$(echo "$line" | sed -E "s/([[:space:]]loglevel=)[0-9]+/\1${lvl}/g")
+            else
+                line="${line} loglevel=${lvl}"
+            fi
+            if [ "$lvl" -le 1 ]; then
+                line="${line} quiet"
+            fi
+        fi
+        printf "%s\n" "$line" >> "$tmp_cfg"
+    done < "$cfg"
+    mv -f "$tmp_cfg" "$cfg"
+    chmod 0644 "$cfg" 2>/dev/null || true
+
+    # Keep *Env.txt verbosity in sync if present
+    local envf
+    for envf in "${GPU_ROOT}/boot/"*Env.txt; do
+        [ -f "$envf" ] || continue
+        if grep -q "^verbosity=" "$envf" 2>/dev/null; then
+            sed -i "s/^verbosity=.*/verbosity=${lvl}/" "$envf"
+        fi
+    done
+
+    sync || true
+    log_info "Updated ${cfg}: loglevel=${lvl}$([ "$lvl" -le 1 ] && echo " + quiet"). Reboot to take effect."
+}
+
+ui_loglevel_menu() {
+    calc_dimensions
+    local cur_lvl
+    cur_lvl=$(detect_extlinux_loglevel)
+    local sel
+    sel=$($UI_TOOL --title "Boot Kernel Verbosity (extlinux.conf)" \
+        --menu "Current extlinux.conf loglevel: ${cur_lvl}\nSelect kernel console logging verbosity (all A733 boards):" \
+        19 78 7 \
+        "8" "Debug / Max   (loglevel=8 - all kernel debug messages)" \
+        "7" "High / Info   (loglevel=7 - standard verbose boot logs)" \
+        "6" "Medium        (loglevel=6 - informational notices)" \
+        "5" "Low / Warn    (loglevel=5 - warnings and errors only)" \
+        "4" "Minimal       (loglevel=4 - errors and critical only)" \
+        "1" "Silent        (loglevel=1 + quiet - clean splash/console)" \
+        "0" "Off           (loglevel=0 + quiet - emergency messages only)" \
+        3>&1 1>&2 2>&3) || return 0
+    if set_extlinux_loglevel "$sel"; then
+        $UI_TOOL --title "Boot Loglevel Updated" --msgbox "extlinux.conf kernel loglevel set to: ${sel}\n\nReboot for the new boot verbosity to take effect." 9 66
+    else
+        $UI_TOOL --title "Boot Loglevel Failed" --msgbox "Failed to update extlinux.conf loglevel to: ${sel}\nCheck permissions or /boot/extlinux/extlinux.conf." 9 66
+    fi
+}
+
 ui_diagnostics_screen() {
     local backend
     local hwid
@@ -1175,7 +1609,9 @@ ui_main_menu() {
             "8" "Payment License Token Settings" \
             "9" "Hardware 128-bit SoC eFuse SID Settings" \
             "10" "Launch Standalone Python Curses Interface" \
-            "0" "Exit orangepi-config" \
+            "11" "Switch GPU / Mesa Driver (Mesa / PowerVR Vulkan / Zink+PVR)" \
+            "12" "Boot Kernel Verbosity / Logging (extlinux.conf loglevel 8..0)" \
+            "0" "Exit a733-config" \
             3>&1 1>&2 2>&3) || break
 
         case "$choice" in
@@ -1216,6 +1652,12 @@ ui_main_menu() {
                     $UI_TOOL --title "File Not Found" --msgbox "Python curses interface script not found:\n$curses_script" 8 60
                 fi
                 ;;
+            11)
+                ui_gpu_driver_menu
+                ;;
+            12)
+                ui_loglevel_menu
+                ;;
             0)
                 break
                 ;;
@@ -1244,6 +1686,13 @@ Interactive Mode:
 
 Non-Interactive / Automation Options:
   -n, --non-interactive       Execute non-interactively without prompting or launching TUI
+      --gpu-driver <profile>  Switch GPU userspace stack: 'mesa' (stock), 'powervr_vulkan',
+                              'mesa-26.3.0-pvr-zink' (zink-pvr), 'mesa-25.0.7-pvr-zink-kmsro' (mesa25)
+      --gpu-pack-dir <path>   Directory containing GPU/Mesa tarballs
+      --gpu-status            Show active GPU userspace driver profile
+      --loglevel <level>      Set extlinux.conf kernel loglevel: 8 (debug), 7 (high), 6 (medium),
+                              5 (low), 4 (minimal), 1 (silent), 0 (off)
+      --loglevel-status       Show current extlinux.conf kernel loglevel
   -a, --activate <module>     Module to build: 'all', 'aic8800', 'powervr', 'wifi_ap', 'kali_wifi_ap', 'libreelec'
       --recompile             Explicit flag to compile/recompile for specified or current kernel
   -k, --kernel <version>      Target kernel version (default: current \$(uname -r))
@@ -1292,6 +1741,10 @@ CLI_NO_INSTALL=0
 DO_CHECK_HEALTH=0
 DO_STATUS=0
 DO_RECOMPILE=0
+CLI_GPU_DRIVER=""
+DO_GPU_STATUS=0
+CLI_LOGLEVEL=""
+DO_LOGLEVEL_STATUS=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -1344,6 +1797,35 @@ while [ $# -gt 0 ]; do
             NON_INTERACTIVE=1
             shift
             ;;
+        --gpu-driver)
+            CLI_GPU_DRIVER="$2"
+            NON_INTERACTIVE=1
+            shift 2
+            ;;
+        --gpu-pack-dir)
+            GPU_PACK_DIR_OVERRIDE="$2"
+            shift 2
+            ;;
+        --root)
+            GPU_ROOT="${2%/}"
+            gpu_init_paths
+            shift 2
+            ;;
+        --gpu-status)
+            DO_GPU_STATUS=1
+            NON_INTERACTIVE=1
+            shift
+            ;;
+        --loglevel)
+            CLI_LOGLEVEL="$2"
+            NON_INTERACTIVE=1
+            shift 2
+            ;;
+        --loglevel-status)
+            DO_LOGLEVEL_STATUS=1
+            NON_INTERACTIVE=1
+            shift
+            ;;
         --status)
             DO_STATUS=1
             NON_INTERACTIVE=1
@@ -1370,6 +1852,34 @@ if [ "$DO_CHECK_HEALTH" -eq 1 ]; then
     else
         exit 2
     fi
+fi
+
+# Handle --gpu-status
+if [ "$DO_GPU_STATUS" -eq 1 ]; then
+    echo "Active GPU profile: $(detect_active_gpu_profile)"
+    [ -L "$GPU_ACTIVE_LINK" ] && echo "Active prefix: $(readlink "$GPU_ACTIVE_LINK")"
+    [ -f ${GPU_USR}/share/vulkan/icd.d/powervr_mesa_icd.json ] && echo "Vulkan ICD: ${GPU_USR}/share/vulkan/icd.d/powervr_mesa_icd.json"
+    exit 0
+fi
+
+# Handle --gpu-driver
+if [ -n "$CLI_GPU_DRIVER" ]; then
+    switch_gpu_driver_profile "$CLI_GPU_DRIVER"
+    exit $?
+fi
+
+# Handle --loglevel-status
+if [ "$DO_LOGLEVEL_STATUS" -eq 1 ]; then
+    EXT_CFG=$(find_extlinux_conf 2>/dev/null || true)
+    echo "extlinux.conf: ${EXT_CFG:-not found}"
+    echo "Active loglevel: $(detect_extlinux_loglevel)"
+    exit 0
+fi
+
+# Handle --loglevel
+if [ -n "$CLI_LOGLEVEL" ]; then
+    set_extlinux_loglevel "$CLI_LOGLEVEL"
+    exit $?
 fi
 
 # Handle --status
