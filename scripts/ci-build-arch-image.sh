@@ -1,5 +1,5 @@
 #!/bin/bash
-set -eu
+set -eux
 
 : "${BOARD_DIR:?}" "${BOARD_NAME:?}" "${BOARD_HOST:?}" "${DTB_NAME:?}" "${IMG_PREFIX:?}"
 
