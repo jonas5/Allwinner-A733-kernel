@@ -16,6 +16,7 @@ on:
           - radxa-a7a
           - radxa-a7s
           - bananapi-m8
+          - orangepi-4-pro
       tag_name:
         description: "Release tag (auto-generated per board if empty)"
         required: false
@@ -38,7 +39,7 @@ jobs:
       - id: set-matrix
         run: |
           if [ "${{ inputs.board || 'all' }}" = "all" ]; then
-            echo 'boards=["radxa-a7a","radxa-a7s","bananapi-m8"]' >> "$GITHUB_OUTPUT"
+            echo 'boards=["radxa-a7a","radxa-a7s","bananapi-m8","orangepi-4-pro"]' >> "$GITHUB_OUTPUT"
           else
             echo 'boards=["${{ inputs.board }}"]' >> "$GITHUB_OUTPUT"
           fi
@@ -84,6 +85,14 @@ jobs:
               echo "dtb=sun60i-a733-bananapi-m8.dtb" >> "$GITHUB_OUTPUT"
               echo "prefix=Banana-Pi-BPI-M8" >> "$GITHUB_OUTPUT"
               ;;
+            orangepi-4-pro)
+              echo "dir=orangepi-4-pro" >> "$GITHUB_OUTPUT"
+              echo "name=Orange Pi 4 Pro" >> "$GITHUB_OUTPUT"
+              echo "host=orangepi-4-pro" >> "$GITHUB_OUTPUT"
+              echo "defconfig=orangepi-4-pro_defconfig" >> "$GITHUB_OUTPUT"
+              echo "dtb=sun60i-a733-orangepi-4-pro.dtb" >> "$GITHUB_OUTPUT"
+              echo "prefix=OrangePi-4-Pro" >> "$GITHUB_OUTPUT"
+              ;;
           esac
 
       - name: Free disk space on runner
@@ -119,10 +128,10 @@ jobs:
           git -C orangepi-build apply ../patch/orangepi-build.patch || true
           mkdir -p orangepi-build/external/patch/kernel/sun60iw2-next
           cp -f patch/kernel/*.patch orangepi-build/external/patch/kernel/sun60iw2-next/ 2>/dev/null || true
-          cp -f boards/${{ steps.boardcfg.outputs.board_dir }}/patches/kernel/*.patch orangepi-build/external/patch/kernel/sun60iw2-next/ 2>/dev/null || true
+          cp -f boards/${{ steps.boardcfg.outputs.dir }}/patches/kernel/*.patch orangepi-build/external/patch/kernel/sun60iw2-next/ 2>/dev/null || true
           mkdir -p orangepi-build/external/patch/kernel/sun60iw2-next-bsp
           cp -f patch/bsp/*.patch orangepi-build/external/patch/kernel/sun60iw2-next-bsp/ 2>/dev/null || true
-          cp -f boards/${{ steps.boardcfg.outputs.board_dir }}/patches/bsp/*.patch orangepi-build/external/patch/kernel/sun60iw2-next-bsp/ 2>/dev/null || true
+          cp -f boards/${{ steps.boardcfg.outputs.dir }}/patches/bsp/*.patch orangepi-build/external/patch/kernel/sun60iw2-next-bsp/ 2>/dev/null || true
           mkdir -p orangepi-build/external/config/kernel
           cp -f a733-allwinner-kernel/config/a733_linux6.18_defconfig orangepi-build/external/config/kernel/linux-sun60iw2-next-a733.config
 

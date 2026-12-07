@@ -452,7 +452,7 @@ sudo ln -sf /etc/systemd/system/journal-to-uart.service "$MNT/etc/systemd/system
 KMOD_DIR=$(find "$MNT/lib/modules" -maxdepth 1 -mindepth 1 -type d | head -n 1)
 KVER_DIR=$(basename "${KMOD_DIR:-}")
 KDIR_SYM=$(find orangepi-build/kernel -maxdepth 2 -name Module.symvers 2>/dev/null | head -n 1 || true)
-if [ -n "$KVER_DIR" ] && [ -n "$KDIR_SYM" ] && [ "${BOARD_DIR}" = "orangepi-4-pro" ] && [ -d "drivers/extra/aic8800/driver/sdio" ]; then
+if [ -n "$KVER_DIR" ] && [ -n "$KDIR_SYM" ] && { [ "${BOARD_DIR}" = "orangepi-4-pro" ] || [ "${BOARD_DIR}" = "bananapi-m8" ]; } && [ -d "drivers/extra/aic8800/driver/sdio" ]; then
   KDIR_SRC=$(dirname "$KDIR_SYM")
   AIC_TMP="/tmp/aic8800_sdio_build_${BOARD_DIR}"
   rm -rf "$AIC_TMP"
