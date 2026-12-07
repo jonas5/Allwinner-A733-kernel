@@ -137,7 +137,11 @@ jobs:
 
           cd orangepi-build
           sudo ./build.sh BOARD=orangepi4pro BRANCH=next BUILD_OPT=u-boot
+          mkdir -p /tmp/arch_uboot_deb
+          cp -f output/debs/u-boot/linux-u-boot-next-*.deb /tmp/arch_uboot_deb/
           sudo ./build.sh BOARD=orangepi4pro BRANCH=next BUILD_OPT=kernel
+          mkdir -p output/debs/u-boot
+          cp -f /tmp/arch_uboot_deb/linux-u-boot-next-*.deb output/debs/u-boot/
 
       - name: Build Arch Linux ARM Image for ${{ steps.boardcfg.outputs.name }}
         env:
