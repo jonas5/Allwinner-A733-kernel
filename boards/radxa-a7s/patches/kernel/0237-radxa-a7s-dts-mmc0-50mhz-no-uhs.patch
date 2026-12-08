@@ -1,0 +1,18 @@
+--- a/arch/arm64/boot/dts/allwinner/sun60i-a733-cubie-a7s.dts
++++ b/arch/arm64/boot/dts/allwinner/sun60i-a733-cubie-a7s.dts
+@@ -763,14 +763,10 @@
+ &mmc0 {
+ 	cd-gpios = <&pio PF 6 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;
+ 	bus-width = <4>;
+-	sd-uhs-sdr50;
+-	sd-uhs-ddr50;
+-	sd-uhs-sdr104;
+ 	no-sdio;
+ 	no-mmc;
+ 	vmmc-supply = <&reg_dc1sw2>;
+-	vqmmc-supply = <&reg_cldo5>;
+-	max-frequency = <200000000>;
++	max-frequency = <50000000>;
+ 	status = "okay";
+ };
+ 
