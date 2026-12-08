@@ -1,0 +1,84 @@
+--- a/bsp/drivers/phy/sunxi-cadence-combophy.c	2026-12-08 09:06:40.334907756 +0000
++++ b/bsp/drivers/phy/sunxi-cadence-combophy.c	2026-12-08 09:06:40.362908134 +0000
+@@ -1628,7 +1628,7 @@
+ {
+ 	if (combo0->usb_dp_state) {
+ 		if (combo0->orientation == TYPEC_ORIENTATION_REVERSE)
+-			return combo0->typec_remap[2 + logical_lane];
++			return combo0->typec_remap[MAX_LANE_NO - logical_lane];
+ 		else
+ 			return combo0->typec_remap[logical_lane];
+ 	} else {
+@@ -1811,31 +1811,17 @@
+ 	struct sunxi_cadence_phy *sunxi_cphy = combo0->sunxi_cphy;
+ 	int val = 0;
+ 
+-	if (combo0->usb_dp_state) {
+-		if (orientation != TYPEC_ORIENTATION_REVERSE) {
+-			val |= combo0->typec_remap[0] << 0;
+-			val |= combo0->typec_remap[1] << 4;
+-			val |= combo0->typec_remap[2] << 8;
+-			val |= combo0->typec_remap[3] << 12;
+-		} else {
+-			val |= combo0->typec_remap[1] << 0;
+-			val |= combo0->typec_remap[0] << 4;
+-			val |= combo0->typec_remap[3] << 8;
+-			val |= combo0->typec_remap[2] << 12;
+-		}
++	//set phy's lane remap (matches 6.6 BSP; PHY0_TYPEC_CONN_DIR handles orientation)
++	if (orientation != TYPEC_ORIENTATION_REVERSE) {
++		val |= combo0->lane_remap[0] << 0;
++		val |= combo0->lane_remap[1] << 4;
++		val |= combo0->lane_remap[2] << 8;
++		val |= combo0->lane_remap[3] << 12;
+ 	} else {
+-		//set phy's lane remap
+-		if (orientation != TYPEC_ORIENTATION_REVERSE) {
+-			val |= combo0->lane_remap[0] << 0;
+-			val |= combo0->lane_remap[1] << 4;
+-			val |= combo0->lane_remap[2] << 8;
+-			val |= combo0->lane_remap[3] << 12;
+-		} else {
+-			val |= combo0->lane_remap[3] << 0;
+-			val |= combo0->lane_remap[2] << 4;
+-			val |= combo0->lane_remap[1] << 8;
+-			val |= combo0->lane_remap[0] << 12;
+-		}
++		val |= combo0->lane_remap[3] << 0;
++		val |= combo0->lane_remap[2] << 4;
++		val |= combo0->lane_remap[1] << 8;
++		val |= combo0->lane_remap[0] << 12;
+ 	}
+ 	phy_writel(sunxi_cphy->top_combo_reg + 0xc24, val);
+ }
+@@ -2459,8 +2445,7 @@
+ 			 * branch is now reachable. Re-run it here as well as at power_on,
+ 			 * because power_on happens before typec has told us which way
+ 			 * round the plug is. */
+-			if (orientation_changed)
+-				combo0_dp_lane_remap(combo0, orientation);
++			/* PHY0_TYPEC_CONN_DIR handles orientation; do not double-flip 0xc24 */
+ 
+ 			if (orientation_changed) {
+ 				val = readl(COMB0_REG_PHYPINS_LINK_CTRL0(combo0->top_reg));
+--- a/bsp/drivers/drm/sunxi_drm_edp.c	2026-12-08 09:16:32.558915127 +0000
++++ bsp/drivers/drm/sunxi_drm_edp.c	2026-12-08 09:16:32.574915344 +0000
+@@ -4112,6 +4112,18 @@
+ 	if (src_cap->need_reset_before_enable)
+ 		edp_enable_reset(drm_edp);
+ 
++	if (!sink_cap->max_lane) {
++		char *dpcd_rx_buf = kzalloc(576, GFP_KERNEL);
++
++		if (dpcd_rx_buf) {
++			if (!edp_read_dpcd(edp_hw, dpcd_rx_buf)) {
++				edp_parse_dpcd(drm_edp, dpcd_rx_buf);
++				edp_update_capacity(drm_edp);
++			}
++			kfree(dpcd_rx_buf);
++		}
++	}
++
+ 	if (src_cap->ssc_support) {
+ 		edp_hw_ssc_enable(edp_hw, edp_core->ssc_en ? true : false);
+ 		edp_phy_ssc_enable(drm_edp, edp_core->ssc_en ? true : false);

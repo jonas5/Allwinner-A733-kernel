@@ -53,11 +53,3 @@
 +	twi->bus_num = twi->adap.nr;
  
  	if (!twi->no_suspend) {
-@@ -3431,6 +3437,7 @@
- 	{ .compatible = "allwinner,sunxi-twi-v100", .data = &sunxi_twi_v100_data },
- 	/* For 1885/1890 */
- 	{ .compatible = "allwinner,sunxi-twi-v101", .data = &sunxi_twi_v101_data },
-+	{ .compatible = "allwinner,sun55i-a523-i2c", .data = &sunxi_twi_v101_data },
- 	{},
- };
- MODULE_DEVICE_TABLE(of, sunxi_twi_match);

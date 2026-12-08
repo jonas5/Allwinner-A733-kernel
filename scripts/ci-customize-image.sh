@@ -316,6 +316,7 @@ After=rc-local.service systemd-user-sessions.service
 
 [Service]
 Type=oneshot
+ExecStartPre=-/bin/chvt 1
 ExecStart=-/bin/touch /run/bootsplash-stop
 ExecStart=-/bin/systemctl --no-block stop plymouth-bootsplash.service
 RemainAfterExit=yes

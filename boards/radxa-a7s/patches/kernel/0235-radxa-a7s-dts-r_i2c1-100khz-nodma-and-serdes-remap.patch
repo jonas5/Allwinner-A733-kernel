@@ -1,16 +1,5 @@
 --- a/arch/arm64/boot/dts/allwinner/sun60i-a733-cubie-a7s.dts
 +++ b/arch/arm64/boot/dts/allwinner/sun60i-a733-cubie-a7s.dts
-@@ -936,8 +936,8 @@
- 	serdes1v8-supply = <&reg_cldo5>;
- 	status = "okay";
- 	combophy0: combo-phy0@6c01000 {
--		lane_invert = <1 1 1 1>;
--		lane_remap = <0 1 2 3>;
-+		lane_invert = <0 0 0 0>;
-+		lane_remap = <2 3 0 1>;
- 		typec_remap = <2 3 0 1>;
- 	};
- };
 @@ -1301,7 +1301,9 @@
  };
  
