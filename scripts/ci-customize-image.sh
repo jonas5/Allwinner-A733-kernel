@@ -41,7 +41,9 @@ with open(img_path, "r+b") as f:
         item_off, item_len = struct.unpack_from("<II", head, off + 0x80)
         if item_name != b"u-boot":
             continue
-        slot_bytes = max(item_len, 1196032)
+        items_nr = struct.unpack_from("<I", head, off + 0x20)[0]
+        next_off = struct.unpack_from("<I", head, off + 0x40 + 368 + 0x40)[0] if items_nr > 1 else valid_len
+        slot_bytes = max(item_len, next_off - item_off)
         assert len(uboot_bin) <= slot_bytes, f"u-boot.bin ({len(uboot_bin)}) exceeds TOC1 slot ({slot_bytes})"
 
         toc1 = bytearray(head[off : off + valid_len])
