@@ -1,5 +1,5 @@
 --- a/bsp/drivers/phy/sunxi-cadence-combophy.c	2026-12-08 09:06:40.334907756 +0000
-+++ b/bsp/drivers/phy/sunxi-cadence-combophy.c	2026-12-08 09:06:40.362908134 +0000
++++ bsp/drivers/phy/sunxi-cadence-combophy.c	2026-12-08 14:35:23.853358344 +0000
 @@ -1628,7 +1628,7 @@
  {
  	if (combo0->usb_dp_state) {
@@ -9,7 +9,7 @@
  		else
  			return combo0->typec_remap[logical_lane];
  	} else {
-@@ -1811,31 +1811,17 @@
+@@ -1811,32 +1811,11 @@
  	struct sunxi_cadence_phy *sunxi_cphy = combo0->sunxi_cphy;
  	int val = 0;
  
@@ -25,13 +25,7 @@
 -			val |= combo0->typec_remap[3] << 8;
 -			val |= combo0->typec_remap[2] << 12;
 -		}
-+	//set phy's lane remap (matches 6.6 BSP; PHY0_TYPEC_CONN_DIR handles orientation)
-+	if (orientation != TYPEC_ORIENTATION_REVERSE) {
-+		val |= combo0->lane_remap[0] << 0;
-+		val |= combo0->lane_remap[1] << 4;
-+		val |= combo0->lane_remap[2] << 8;
-+		val |= combo0->lane_remap[3] << 12;
- 	} else {
+-	} else {
 -		//set phy's lane remap
 -		if (orientation != TYPEC_ORIENTATION_REVERSE) {
 -			val |= combo0->lane_remap[0] << 0;
@@ -44,14 +38,16 @@
 -			val |= combo0->lane_remap[1] << 8;
 -			val |= combo0->lane_remap[0] << 12;
 -		}
-+		val |= combo0->lane_remap[3] << 0;
-+		val |= combo0->lane_remap[2] << 4;
-+		val |= combo0->lane_remap[1] << 8;
-+		val |= combo0->lane_remap[0] << 12;
- 	}
+-	}
++	/* PHY0_TYPEC_CONN_DIR handles orientation in hardware; never flip 0xc24 */
++	val |= combo0->lane_remap[0] << 0;
++	val |= combo0->lane_remap[1] << 4;
++	val |= combo0->lane_remap[2] << 8;
++	val |= combo0->lane_remap[3] << 12;
  	phy_writel(sunxi_cphy->top_combo_reg + 0xc24, val);
  }
-@@ -2459,8 +2445,7 @@
+ 
+@@ -2459,8 +2438,7 @@
  			 * branch is now reachable. Re-run it here as well as at power_on,
  			 * because power_on happens before typec has told us which way
  			 * round the plug is. */
