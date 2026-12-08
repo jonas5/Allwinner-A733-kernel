@@ -43,18 +43,33 @@ with open(img_path, "r+b") as f:
             continue
         items_nr = struct.unpack_from("<I", head, off + 0x20)[0]
         next_off = struct.unpack_from("<I", head, off + 0x40 + 368 + 0x40)[0] if items_nr > 1 else valid_len
-        slot_bytes = max(item_len, next_off - item_off)
-        assert len(uboot_bin) <= slot_bytes, f"u-boot.bin ({len(uboot_bin)}) exceeds TOC1 slot ({slot_bytes})"
+        shift = 0
+        if len(uboot_bin) > next_off - item_off:
+            new_end = (item_off + len(uboot_bin) + 511) & ~511
+            shift = new_end - next_off
+        new_valid_len = (valid_len + shift + 511) & ~511
+        limit = 0x1004000 if off == 0xc00000 else 0x2000000
+        assert off + new_valid_len <= limit, f"TOC1 ({new_valid_len}) overflows slot at 0x{off:x}"
 
-        toc1 = bytearray(head[off : off + valid_len])
+        toc1 = bytearray(new_valid_len)
+        toc1[:next_off] = head[off : off + next_off]
+        if valid_len > next_off:
+            toc1[next_off + shift : valid_len + shift] = head[off + next_off : off + valid_len]
+        struct.pack_into("<I", toc1, 0x24, new_valid_len)
+        if shift:
+            for k in range(1, items_nr):
+                k_off = 0x40 + k * 368 + 0x40
+                old_k_off = struct.unpack_from("<I", toc1, k_off)[0]
+                struct.pack_into("<I", toc1, k_off, old_k_off + shift)
+
         toc1[item_off : item_off + len(uboot_bin)] = uboot_bin
-        if len(uboot_bin) < item_len:
-            toc1[item_off + len(uboot_bin) : item_off + item_len] = b"\x00" * (item_len - len(uboot_bin))
+        slot_end = next_off + shift
+        if item_off + len(uboot_bin) < slot_end:
+            toc1[item_off + len(uboot_bin) : slot_end] = b"\x00" * (slot_end - (item_off + len(uboot_bin)))
         struct.pack_into("<I", toc1, 0x40 + 0x44, len(uboot_bin))
-
         STAMP = 0x5f0a6c39
         csum = 0
-        for i in range(0, valid_len, 4):
+        for i in range(0, new_valid_len, 4):
             val = STAMP if i == 0x14 else struct.unpack_from("<I", toc1, i)[0]
             csum = (csum + val) & 0xffffffff
         struct.pack_into("<I", toc1, 0x14, csum)
