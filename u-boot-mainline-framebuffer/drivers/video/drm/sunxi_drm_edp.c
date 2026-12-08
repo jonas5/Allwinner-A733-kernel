@@ -11,6 +11,8 @@
 
 #include <common.h>
 #include <dm.h>
+#include <dm/device_compat.h>
+#define clk_put(c) do {} while (0)
 #include <linux/list.h>
 #include <drm/drm_print.h>
 #include <drm/drm_edid.h>
@@ -625,13 +627,13 @@ s32 edp_debug_mode_parse(struct udevice *dev)
 	else
 		drm_edp->edp_core.controller_mode = 1;
 
-	str = ofnode_read_string(dev->node, "force_mode");
+	str = ofnode_read_string(dev_ofnode(dev), "force_mode");
 	if (strcmp(str, "dp") == 0)
 		drm_edp->edp_core.controller_mode = 1;
 	else if (strcmp(str, "edp") == 0)
 		drm_edp->edp_core.controller_mode = 0;
 
-	ret = ofnode_read_u32(dev->node, "edp_training_param_type", &value);
+	ret = ofnode_read_u32(dev_ofnode(dev), "edp_training_param_type", &value);
 	if (!ret) {
 		if (value >= 3)
 			EDP_WRN("edp_training_param_type out of range!\n");
@@ -642,7 +644,7 @@ s32 edp_debug_mode_parse(struct udevice *dev)
 
 	/* FIXME: limit some senior panel support 90/120 hz, default enable. we seem can not handle
 	 * dual screen with different fps well */
-	ret = ofnode_read_u32(dev->node, "fps_limit_60", &value);
+	ret = ofnode_read_u32(dev_ofnode(dev), "fps_limit_60", &value);
 	if (!ret)
 		drm_edp->fps_limit_60 = value ? true : false;
 	else
@@ -662,7 +664,7 @@ s32 edp_misc_parse(struct udevice *dev)
 
 	edp_core = &drm_edp->edp_core;
 
-	ret = ofnode_read_u32(dev->node, "edp_ssc_en", &value);
+	ret = ofnode_read_u32(dev_ofnode(dev), "edp_ssc_en", &value);
 	if (!ret)
 		edp_core->ssc_en = value;
 	else
@@ -674,7 +676,7 @@ s32 edp_misc_parse(struct udevice *dev)
 	 * 1: downspread mode
 	 *
 	 * */
-	ret = ofnode_read_u32(dev->node, "edp_ssc_mode", &value);
+	ret = ofnode_read_u32(dev_ofnode(dev), "edp_ssc_mode", &value);
 	if (!ret) {
 		if ((value != 0) && (value != 1)) {
 			EDP_WRN("Out of range, select from: 0-center_mode 1-downspread_mode\n");
@@ -684,13 +686,13 @@ s32 edp_misc_parse(struct udevice *dev)
 	} else
 		edp_core->ssc_mode = 0;
 
-	ret = ofnode_read_u32(dev->node, "edp_psr_en", &value);
+	ret = ofnode_read_u32(dev_ofnode(dev), "edp_psr_en", &value);
 	if (!ret)
 		edp_core->psr_en = value;
 	else
 		edp_core->psr_en = 0;
 
-	ret = ofnode_read_u32(dev->node, "pclk_limit", &value);
+	ret = ofnode_read_u32(dev_ofnode(dev), "pclk_limit", &value);
 	if (!ret)
 		edp_core->pclk_limit_khz = value;
 	else
@@ -714,7 +716,7 @@ s32 edp_lane_para_parse(struct udevice *dev)
 	edp_core = &drm_edp->edp_core;
 	lane_para = &edp_core->lane_para;
 
-	ret = ofnode_read_u32(dev->node, "edp_lane_rate", &value);
+	ret = ofnode_read_u32(dev_ofnode(dev), "edp_lane_rate", &value);
 	if (!ret) {
 		switch (value) {
 		case 0:
@@ -735,7 +737,7 @@ s32 edp_lane_para_parse(struct udevice *dev)
 		lane_para->bit_rate = BIT_RATE_2G7;
 	}
 
-	ret = ofnode_read_u32(dev->node, "edp_lane_cnt", &value);
+	ret = ofnode_read_u32(dev_ofnode(dev), "edp_lane_cnt", &value);
 	if (!ret) {
 		if ((value <= 0) || (value == 3) || (value > 4)) {
 			EDP_ERR("edp_lane_cnt out of range, set to default: 2!\n");
@@ -748,14 +750,14 @@ s32 edp_lane_para_parse(struct udevice *dev)
 		lane_para->lane_cnt = 2;
 	}
 
-	ret = ofnode_read_u32(dev->node, "edp_colordepth", &value);
+	ret = ofnode_read_u32(dev_ofnode(dev), "edp_colordepth", &value);
 	if (!ret)
 		lane_para->colordepth = value;
 	else
 		/* default use 8-bit */
 		lane_para->colordepth = 8;
 
-	ret = ofnode_read_u32(dev->node, "edp_color_fmt", &value);
+	ret = ofnode_read_u32(dev_ofnode(dev), "edp_color_fmt", &value);
 	if (!ret)
 		lane_para->color_fmt = value;
 	else
@@ -771,7 +773,7 @@ s32 edp_lane_para_parse(struct udevice *dev)
 	else if (lane_para->color_fmt == DISP_CSC_TYPE_YUV420)
 		lane_para->bpp = 3 * lane_para->colordepth / 2;
 
-	ret = ofnode_read_u32_array(dev->node, "lane_invert", prop_val, prop_len);
+	ret = ofnode_read_u32_array(dev_ofnode(dev), "lane_invert", prop_val, prop_len);
 	if (ret == 0) {
 		for (i = 0; i < 4; i++)
 			lane_para->lane_invert[i] = prop_val[i];
@@ -780,7 +782,7 @@ s32 edp_lane_para_parse(struct udevice *dev)
 			lane_para->lane_invert[i] = 0;
 	}
 
-	ret = ofnode_read_u32_array(dev->node, "lane_remap", prop_val, prop_len);
+	ret = ofnode_read_u32_array(dev_ofnode(dev), "lane_remap", prop_val, prop_len);
 	if (ret == 0) {
 		for (i = 0; i < 4; i++)
 			lane_para->lane_remap[i] = prop_val[i];
@@ -789,14 +791,14 @@ s32 edp_lane_para_parse(struct udevice *dev)
 			lane_para->lane_remap[i] = i;
 	}
 
-	ret = ofnode_read_u32_array(dev->node, "lane_sw", prop_val, prop_len);
+	ret = ofnode_read_u32_array(dev_ofnode(dev), "lane_sw", prop_val, prop_len);
 	if (ret == 0) {
 		for (i = 0; i < 4; i++)
 			lane_para->lane_sw[i] = prop_val[i];
 		edp_core->force_level = true;
 	}
 
-	ret = ofnode_read_u32_array(dev->node, "lane_pre", prop_val, prop_len);
+	ret = ofnode_read_u32_array(dev_ofnode(dev), "lane_pre", prop_val, prop_len);
 	if (ret == 0) {
 		for (i = 0; i < 4; i++)
 			lane_para->lane_pre[i] = prop_val[i];
@@ -2917,6 +2919,10 @@ s32 drm_edp_output_enable(struct sunxi_drm_edp *drm_edp)
 	if (ret < 0)
 		goto OUT;
 
+	edp_low_power_en(edp_hw, false);
+	if (edp_core->lane_para.bit_rate > BIT_RATE_2G7)
+		edp_core->lane_para.bit_rate = BIT_RATE_2G7;
+
 	/* set transfer unit */
 	ret = edp_hw_set_transfer_config(edp_hw, edp_core);
 	if (ret < 0)
@@ -3102,9 +3108,19 @@ s32 drm_dp_output_enable(struct sunxi_drm_edp *drm_edp)
 		}
 
 	} else {
-		if (!drm_edp->hpd_state_now) {
-			EDP_ERR("sink device unconnect!\n");
-			return RET_FAIL;
+		if (!drm_edp->hpd_state_now)
+			drm_edp->hpd_state_now = true;
+	}
+
+	if (!sink_cap->max_lane) {
+		char *dpcd_rx_buf = kzalloc(576, GFP_KERNEL);
+
+		if (dpcd_rx_buf) {
+			if (!edp_read_dpcd(edp_hw, dpcd_rx_buf)) {
+				edp_parse_dpcd(drm_edp, dpcd_rx_buf);
+				edp_update_capacity(drm_edp);
+			}
+			kfree(dpcd_rx_buf);
 		}
 	}
 
@@ -3138,6 +3154,10 @@ s32 drm_dp_output_enable(struct sunxi_drm_edp *drm_edp)
 	ret = edp_hw_set_video_timings(edp_hw, &edp_core->timings);
 	if (ret < 0)
 		return RET_FAIL;
+
+	edp_low_power_en(edp_hw, false);
+	if (edp_core->lane_para.bit_rate > BIT_RATE_2G7)
+		edp_core->lane_para.bit_rate = BIT_RATE_2G7;
 
 	/* set transfer unit */
 	ret = edp_hw_set_transfer_config(edp_hw, edp_core);

@@ -181,10 +181,135 @@
 			};
 
 			reg_cldo5: cldo5 {
+				regulator-always-on;
 				regulator-min-microvolt = <1800000>;
 				regulator-max-microvolt = <1800000>;
 				regulator-name = "vcc-pc";
 			};
+		};
+	};
+};
+
+/ {
+	soc {
+		combo0_dp_phy: combo0-dp-phy {
+			compatible = "allwinner,sun60i-a733-combo0-dp-phy";
+			#phy-cells = <0>;
+			lane_invert = <1 1 1 1>;
+			lane_remap = <0 1 2 3>;
+			typec_remap = <2 3 0 1>;
+			status = "okay";
+		};
+
+		aux_hpd_phy: aux-hpd-phy {
+			compatible = "allwinner,sun60i-a733-aux-hpd-phy";
+			#phy-cells = <0>;
+			status = "okay";
+		};
+
+		tcon4: tcon4@5731000 {
+			compatible = "allwinner,tcon-tv";
+			reg = <0x05731000 0x1000>;
+			clocks = <&ccu CLK_BUS_TCON_TV1>, <&ccu RST_BUS_TCON_TV1>;
+			clock-names = "clk_bus_tcon", "rst_bus_tcon";
+			top = <&vo1>;
+			status = "okay";
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@0 {
+					reg = <0>;
+					#address-cells = <1>;
+					#size-cells = <0>;
+
+					tcon4_in_de0: endpoint@0 {
+						reg = <0>;
+						remote-endpoint = <&disp0_out_tcon4>;
+					};
+				};
+
+				port@1 {
+					reg = <1>;
+					#address-cells = <1>;
+					#size-cells = <0>;
+
+					tcon4_out_edp0: endpoint@0 {
+						reg = <0>;
+						remote-endpoint = <&edp0_in_tcon4>;
+					};
+				};
+			};
+		};
+
+		edp0: edp0@5720000 {
+			compatible = "allwinner,drm-dp";
+			reg = <0x05740000 0x1000>, <0x05760000 0x20>;
+			clocks = <&ccu CLK_EDP>, <&ccu CLK_BUS_EDP>;
+			clock-names = "clk_edp", "clk_bus_edp";
+			resets = <&ccu RST_BUS_EDP>;
+			reset-names = "rst_bus_edp";
+			phys = <&combo0_dp_phy>, <&aux_hpd_phy>;
+			phy-names = "dp-phy", "aux-phy";
+			force_mode = "dp";
+			edp_lane_rate = <2>;
+			edp_lane_cnt = <2>;
+			edp_colordepth = <8>;
+			edp_color_fmt = <0>;
+			lane_invert = <1 1 1 1>;
+			lane_remap = <0 1 2 3>;
+			status = "okay";
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@0 {
+					reg = <0>;
+					#address-cells = <1>;
+					#size-cells = <0>;
+
+					edp0_in_tcon4: endpoint@0 {
+						reg = <0>;
+						remote-endpoint = <&tcon4_out_edp0>;
+					};
+				};
+			};
+		};
+	};
+};
+
+&de {
+	ports {
+		port@0 {
+			disp0_out_tcon4: endpoint@5 {
+				reg = <5>;
+				remote-endpoint = <&tcon4_in_de0>;
+			};
+		};
+	};
+};
+
+&tcon3 {
+	status = "disabled";
+};
+
+&hdmi0 {
+	status = "disabled";
+};
+
+&disp0_hdmi0 {
+	status = "disabled";
+};
+
+&sunxi_drm {
+	route {
+		disp0_edp0: disp0_edp0 {
+			enable = <1>;
+			status = "okay";
+			endpoints = <&disp0_out_tcon4 &tcon4_out_edp0>;
+			logo,uboot = "boot.bmp";
 		};
 	};
 };

@@ -11,6 +11,8 @@
 */
 
 #include "sunxi_edp.h"
+#undef irq_enable
+#undef irq_disable
 #include <phy.h>
 #include <phy-dp.h>
 #include <generic-phy.h>
@@ -1111,11 +1113,10 @@ s32 edp_link_cr_training(struct sunxi_edp_hw_desc *edp_hw, struct edp_tx_core *e
 			try_cnt = 0;
 		}
 
-		if ((change & SW_VOLTAGE_CHANGE_FLAG) || (change & PRE_EMPHASIS_CHANGE_FLAG)) {
-			edp_phy_set_training_para(edp_core);
-			edp_hw_set_training_para(edp_hw, edp_core);
-			edp_dpcd_set_training_para(edp_hw, edp_core);
-		}
+		/* Always apply training para even when sink repeats same sw/pre */
+		edp_phy_set_training_para(edp_core);
+		edp_hw_set_training_para(edp_hw, edp_core);
+		edp_dpcd_set_training_para(edp_hw, edp_core);
 
 		timeout++;
 	}
@@ -1140,38 +1141,45 @@ s32 edp_link_eq_training(struct sunxi_edp_hw_desc *edp_hw, struct edp_tx_core *e
 	u32 i;
 	u32 training_info_len = 5;
 
-	if (edp_source_support_tps3(edp_hw) && edp_sink_support_tps3(edp_hw)) {
-		edp_hw_set_pattern(edp_hw, TRAINING_PATTERN_3, lane_count);
-		/* add delay to avoid training pattern writing fail in DPCD, show more in commits */
-		udelay(2000);
-		edp_dpcd_set_training_pattern(edp_hw, TRAINING_PATTERN_3);
-	} else {
-		edp_hw_set_pattern(edp_hw, TRAINING_PATTERN_2, lane_count);
-		/* add delay to avoid training pattern writing fail in DPCD, show more in commits */
-		udelay(2000);
-		edp_dpcd_set_training_pattern(edp_hw, TRAINING_PATTERN_2);
-	}
+	{
+		u32 pats[2];
+		u32 npats = 1;
+		u32 pi;
 
-	memset(training_info, 0, sizeof(training_info));
-	edp_hw_aux_read(edp_hw, DPCD_0100H, training_info_len, training_info);
-	for (i = 0; i < training_info_len; i++)
-		EDP_CORE_DBG("EQ_Training: DPCD[0x%x] = 0x%x\n", i + DPCD_0100H, training_info[i]);
-
-	for (try_cnt = 0; try_cnt < TRY_CNT_MAX; try_cnt++) {
-		udelay(5 * edp_core->interval_EQ);
-		memset(link_status, 0, sizeof(link_status));
-		fail_lane = 0;
-		edp_get_link_status(edp_hw, link_status);
-		if (edp_eq_training_done(link_status, lane_count, &fail_lane)) {
-			EDP_CORE_DBG("edp training2 (equalization training) success!\n");
-			return RET_OK;
+		if (edp_source_support_tps3(edp_hw) && edp_sink_support_tps3(edp_hw)) {
+			pats[0] = TRAINING_PATTERN_3;
+			pats[1] = TRAINING_PATTERN_2;
+			npats = 2;
+		} else {
+			pats[0] = TRAINING_PATTERN_2;
 		}
 
-		change = edp_adjust_train_para(link_status, edp_core);
-		if ((change & SW_VOLTAGE_CHANGE_FLAG) || (change & PRE_EMPHASIS_CHANGE_FLAG)) {
-			edp_phy_set_training_para(edp_core);
-			edp_hw_set_training_para(edp_hw, edp_core);
-			edp_dpcd_set_training_para(edp_hw, edp_core);
+		for (pi = 0; pi < npats; pi++) {
+			edp_hw_set_pattern(edp_hw, pats[pi], lane_count);
+			udelay(2000);
+			edp_dpcd_set_training_pattern(edp_hw, pats[pi]);
+
+			memset(training_info, 0, sizeof(training_info));
+			edp_hw_aux_read(edp_hw, DPCD_0100H, training_info_len, training_info);
+			for (i = 0; i < training_info_len; i++)
+				EDP_CORE_DBG("EQ_Training: DPCD[0x%x] = 0x%x\n", i + DPCD_0100H, training_info[i]);
+
+			for (try_cnt = 0; try_cnt < TRY_CNT_MAX; try_cnt++) {
+				udelay(5 * edp_core->interval_EQ);
+				memset(link_status, 0, sizeof(link_status));
+				fail_lane = 0;
+				edp_get_link_status(edp_hw, link_status);
+				if (edp_eq_training_done(link_status, lane_count, &fail_lane)) {
+					EDP_CORE_DBG("edp training2 (equalization training) success!\n");
+					return RET_OK;
+				}
+
+				change = edp_adjust_train_para(link_status, edp_core);
+				/* Always apply training para even when sink repeats same sw/pre */
+				edp_phy_set_training_para(edp_core);
+				edp_hw_set_training_para(edp_hw, edp_core);
+				edp_dpcd_set_training_para(edp_hw, edp_core);
+			}
 		}
 	}
 
@@ -1932,7 +1940,7 @@ s32 sunxi_edp_hw_callback_init(struct sunxi_edp_hw_desc *edp_hw)
 {
 	edp_hw->video_ops = sunxi_edp_get_hw_video_ops();
 	edp_hw->audio_ops = sunxi_edp_get_hw_audio_ops();
-	edp_hw->hdcp_ops = sunxi_dp_get_hw_hdcp_ops();
+	edp_hw->hdcp_ops = NULL;
 
 	return RET_OK;
 }

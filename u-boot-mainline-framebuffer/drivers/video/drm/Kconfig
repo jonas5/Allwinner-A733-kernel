@@ -50,4 +50,23 @@ config AW_DRM_HDMI20
 	help
 	  Support for Allwinner HDMI 2.0 (Synopsys DesignWare + SNPS PHY).
 
+config AW_DRM_EDP
+	bool "Support eDP/DP Output"
+	depends on AW_DRM
+	default n
+	help
+	  Support for Allwinner eDP / DisplayPort transmitter.
+
+config AW_DRM_TRILINEAR_EDP14
+	bool "Support Trilinear DP 1.4 Controller"
+	depends on AW_DRM_EDP
+	default y
+	help
+	  Support for Trilinear DP 1.4 (sun60iw2).
+
+config AW_DRM_EDP_CONTROLLER_USED
+	bool
+	depends on AW_DRM_TRILINEAR_EDP14
+	default y
+
 endmenu

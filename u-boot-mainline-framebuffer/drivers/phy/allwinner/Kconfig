@@ -33,3 +33,10 @@ config PHY_SUN50I_USB3
 	help
 	  Enable this to support the USB3 transceiver that is part of
 	  Allwinner sun50i SoCs.
+
+config PHY_SUN60I_COMBOPHY
+	bool "Allwinner sun60i Cadence ComboPHY DP/AUX driver"
+	depends on ARCH_SUNXI
+	select PHY
+	help
+	  Enable Cadence ComboPHY DP and AUX_HPD PHY support on Allwinner A733.

@@ -481,9 +481,56 @@ static int display_pre_init(void)
 	return ret;
 }
 
+static void sunxi_a733_display_power_on(void)
+{
+	void __iomem *r_ccu = (void __iomem *)0x07010000UL;
+	void __iomem *ccu   = (void __iomem *)0x02002000UL;
+	void __iomem *pck   = (void __iomem *)0x07060000UL;
+	void __iomem *rtc   = (void __iomem *)0x07090000UL;
+	static const int domains[] = { 1, 9, 10 };
+	int i;
+
+	writel(readl(r_ccu + 0x1ac) | BIT(0) | BIT(1) | BIT(16) | BIT(17), r_ccu + 0x1ac);
+	for (i = 0; i < 3; i++) {
+		void __iomem *base = pck + (domains[i] << 12);
+		writel(0x1f1f1f,  base + 0x170);
+		writel(0x1f1f,    base + 0x174);
+		writel(0x8080808, base + 0xc00);
+		writel(0x808,     base + 0xc04);
+		writel(0x8,       base + 0xc10);
+		writel((readl(base) & ~0xfU) | 0x8, base);
+		udelay(100);
+	}
+	writel(readl(ccu + 0x05c0) | 0x010001ffU, ccu + 0x05c0);
+	writel(readl(ccu + 0x05e0) | 0x41055800U | BIT(11) | BIT(24), ccu + 0x05e0);
+	writel(readl(ccu + 0x05e4) | 0x00040307U, ccu + 0x05e4);
+	writel(readl(ccu + 0x0704) | 0x00010001U, ccu + 0x0704);
+	writel(0x80004a00U, ccu + 0x02e0);
+	udelay(500);
+	writel((readl(ccu + 0x02e0) & BIT(29)) ? 0x80000000U : 0x82000000U, ccu + 0x0a00);
+	writel(readl(ccu + 0x0a04) | BIT(0) | BIT(16), ccu + 0x0a04);
+	writel(readl(ccu + 0x0a74) | BIT(16), ccu + 0x0a74);
+	writel(readl(ccu + 0x1604) | BIT(0) | BIT(16), ccu + 0x1604);
+	writel(readl(ccu + 0x160c) | BIT(0) | BIT(16), ccu + 0x160c);
+	writel(readl(ccu + 0x16c4) | BIT(0) | BIT(16), ccu + 0x16c4);
+	writel(readl(ccu + 0x16cc) | BIT(0) | BIT(16), ccu + 0x16cc);
+	writel(readl(ccu + 0x16e4) | BIT(0) | BIT(16), ccu + 0x16e4);
+	writel(readl(ccu + 0x16ec) | BIT(0) | BIT(1) | BIT(16) | BIT(17), ccu + 0x16ec);
+	writel(readl(rtc + 0x016c) | BIT(4), rtc + 0x016c);
+	writel(0x81000005U, ccu + 0x13c0);
+	writel(readl(ccu + 0x13c4) | BIT(16), ccu + 0x13c4);
+	writel(0x30000000U, ccu + 0x014c);
+	writel(0xed726200U, ccu + 0x0140);
+	for (i = 0; i < 1000 && !(readl(ccu + 0x0140) & BIT(28)); i++)
+		udelay(5);
+	writel(0x81000001U, ccu + 0x1640);
+	writel(readl(ccu + 0x164c) | BIT(0) | BIT(16), ccu + 0x164c);
+}
+
 static struct sunxi_drm_device *sunxi_drm_device_init(struct udevice *dev)
 {
 	struct sunxi_drm_device *drm = dev_get_priv(dev);
+	sunxi_a733_display_power_on();
 
 	drm->dev = dev;
 

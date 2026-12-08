@@ -1,3 +1,4 @@
+#include <dm/device_compat.h>
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * edp_core.h

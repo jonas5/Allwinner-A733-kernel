@@ -308,17 +308,18 @@ int edp_wait_reply(struct sunxi_edp_hw_desc *edp_hw)
 
 	while (1) {
 		// reply timeout
-		if (count > 5000) {
-			EDP_ERR("edp wait aux retry timeout!\n");
-			return RET_AUX_TIMEOUT;
+		if (edp_aux_reply_received(edp_hw))
+			return RET_OK;
+		else if (edp_aux_reply_error(edp_hw)) {
+			EDP_ERR("edp aux reply error!\n");
+			return RET_AUX_RPLY_ERR;
 		} else if (edp_aux_reply_timeout(edp_hw)) {
 			EDP_ERR("edp wait aux reply timeout!\n");
 			return RET_AUX_TIMEOUT;
-		} else if (edp_aux_reply_error(edp_hw)) {
-			EDP_ERR("edp aux reply error!\n");
-			return RET_AUX_RPLY_ERR;
-		} else if (edp_aux_reply_received(edp_hw))
-			return RET_OK;
+		} else if (count > 5000) {
+			EDP_ERR("edp wait aux retry timeout!\n");
+			return RET_AUX_TIMEOUT;
+		}
 
 		count++;
 	}
@@ -358,7 +359,21 @@ int edp_send_aux_request(struct sunxi_edp_hw_desc *edp_hw,
 	cmd |= request->data_len - 1;
 
 	EDP_LOW_DBG("[%s] aux_cmd: 0x%x addr:0x%x\n", __func__, cmd, request->address);
+	/* Switch AUX_HPD to TX (bit 9 = 1) */
+	writel((readl((void __iomem *)0x06c01e00UL) | BIT(8) | BIT(9)), (void __iomem *)0x06c01e00UL);
+	(void)TR_READ(edp_hw, TR_INTERRUPT_STATE);
+	TR_WRITE(edp_hw, TR_INTERRUPT_STATE, 0xffffffff);
 	TR_WRITE(edp_hw, TR_AUX_COMMAND, cmd);
+	{
+		int _t;
+		for (_t = 0; _t < 300; _t++) {
+			if (!(TR_READ(edp_hw, TR_AUX_STATUS) & AUX_REQUEST_IN_PROGRESS))
+				break;
+			udelay(1);
+		}
+	}
+	/* Switch AUX_HPD back to RX (bit 9 = 0) */
+	writel((readl((void __iomem *)0x06c01e00UL) | BIT(8)) & ~BIT(9), (void __iomem *)0x06c01e00UL);
 
 	return RET_OK;
 }
@@ -2137,7 +2152,9 @@ struct sunxi_edp_hw_hdcp_ops trilinear_dp14_dpcd_ops = {
 	.hdcp_set_mode = trilinear_hdcp_set_mode,
 };
 
+#if IS_ENABLED(CONFIG_AW_DRM_DP_HDCP)
 struct sunxi_edp_hw_hdcp_ops *sunxi_dp_get_hw_hdcp_ops(void)
 {
 	return &trilinear_dp14_dpcd_ops;
 }
+#endif
