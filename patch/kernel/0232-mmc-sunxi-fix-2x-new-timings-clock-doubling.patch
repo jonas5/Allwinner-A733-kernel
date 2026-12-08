@@ -1,0 +1,19 @@
+--- a/drivers/mmc/host/sunxi-mmc.c
++++ b/drivers/mmc/host/sunxi-mmc.c
+@@ -855,12 +855,10 @@ static int sunxi_mmc_clk_set_rate(struct sunxi_mmc_host *host,
+ 		mmc_writel(host, REG_SD_NTSR, rval);
+ 	}
+ 
+-	if (ios->timing == MMC_TIMING_MMC_DDR52 &&
+-	    (host->use_new_timings ||
+-	     ios->bus_width == MMC_BUS_WIDTH_8))
+-		ios->clock = rate >> 1;
+-	else if (host->use_new_timings)
+-		ios->clock = rate;
++	if (host->use_new_timings ||
++	    (ios->timing == MMC_TIMING_MMC_DDR52 &&
++	     ios->bus_width == MMC_BUS_WIDTH_8))
++		rate >>= 1;
+ 
+ 	/* sunxi_mmc_clk_set_phase expects the actual card clock rate */
+ 	ret = sunxi_mmc_clk_set_phase(host, ios, rate);
