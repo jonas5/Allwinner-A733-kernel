@@ -98,13 +98,18 @@ has_whiptail() {
 # Mode A: Whiptail Interactive TUI
 # =====================================================================
 if has_whiptail; then
-  whiptail --title "${BOARD_MODEL} Setup" --msgbox "Welcome to ${BOARD_MODEL}!\n\nThis first-boot onboarding wizard will configure:\n  1. Security: Set a new secure password for '${TARGET_USER}'\n  2. Repository: Choose your nearest regional package mirror\n  3. Timezone: Optionally configure your system timezone\n\n(AIC8800 Wi-Fi 6 is initialized; run 'sudo nmtui' after exit to connect)\n\nPress OK to begin." 17 68
+  HOST_IPS="$(hostname -I 2>/dev/null | xargs || true)"
+  [ -n "$HOST_IPS" ] || HOST_IPS="(pending DHCP)"
+  if ! whiptail --title "${BOARD_MODEL} Setup" --yesno "Welcome to ${BOARD_MODEL}!\n\nHost IP address(es): ${HOST_IPS}\n\nThis setup wizard can configure:\n  1. Security: Set a new password for '${TARGET_USER}'\n  2. Repository: Choose your nearest regional package mirror\n  3. Timezone: Configure your system timezone\n\n(AIC8800 Wi-Fi 6 is initialized; run 'sudo nmtui' after exit to connect)\n\nSelect Yes to continue or No to skip." --yes-button "Continue" --no-button "Skip" 19 70; then
+    touch "$FLAG_FILE"
+    exit 0
+  fi
 
   # Step 1: Password Configuration
   PASS_SUCCESS=0
   while [ $PASS_SUCCESS -eq 0 ]; do
     NEW_PASS=$(whiptail --title "Step 1/3: Account Security" --passwordbox "Enter a new password for '${TARGET_USER}':" 10 60 3>&1 1>&2 2>&3)
-    [ $? -ne 0 ] && continue
+    [ $? -ne 0 ] && { touch "$FLAG_FILE"; exit 0; }
 
     if [ -z "$NEW_PASS" ]; then
       whiptail --title "Error" --msgbox "Password cannot be empty. Please enter a valid password." 8 55
