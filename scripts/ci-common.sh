@@ -20,9 +20,18 @@ ci_flash_board_bootloader() {
   [ -f "$toc1_fex" ] || toc1_fex="$fallback_toc1"
 
   if [ -n "$boot0_fex" ] && [ -f "$boot0_fex" ]; then
-    echo "[*] Flashing board boot0 (${boot0_fex}) to sectors 16 and 256..."
-    sudo dd if="$boot0_fex" of="$img_path" bs=512 seek=16 conv=notrunc status=none
-    sudo dd if="$boot0_fex" of="$img_path" bs=512 seek=256 conv=notrunc status=none
+    local boot0_size
+    boot0_size=$(stat -c %s "$boot0_fex")
+    if [ "$boot0_size" -le 122880 ]; then
+      echo "[*] Flashing board boot0 (${boot0_fex}, ${boot0_size}B) to sectors 16 and 256..."
+      sudo dd if="$boot0_fex" of="$img_path" bs=512 seek=16 conv=notrunc status=none
+      sudo dd if="$boot0_fex" of="$img_path" bs=512 seek=256 conv=notrunc status=none
+    else
+      # 240 KiB boot0 overlaps 0x20000 if written to both 16 and 256; use non-overlapping 16 (0x2000) and 2064 (0x102000)
+      echo "[*] Flashing board boot0 (${boot0_fex}, ${boot0_size}B) to sectors 16 (0x2000) and 2064 (0x102000)..."
+      sudo dd if="$boot0_fex" of="$img_path" bs=512 seek=16 conv=notrunc status=none
+      sudo dd if="$boot0_fex" of="$img_path" bs=512 seek=2064 conv=notrunc status=none
+    fi
   fi
 
   if [ -n "$toc1_fex" ] && [ -f "$toc1_fex" ]; then
@@ -41,6 +50,9 @@ assert uboot_bin[4:9] == b"uboot", f"Unexpected u-boot.bin header: {uboot_bin[:1
 with open(img_path, "r+b") as f:
     head = f.read(32 * 1024 * 1024)
     assert head[0x2004:0x200c] == b"eGON.BT0", f"Missing boot0 eGON.BT0 at 0x2004: {head[0x2000:0x2010]!r}"
+    bt0_csum, bt0_len = struct.unpack_from("<II", head, 0x200c)
+    calc = sum((0x5f0a6c39 if i == 12 else struct.unpack_from("<I", head, 0x2000 + i)[0]) for i in range(0, bt0_len, 4)) & 0xffffffff
+    assert bt0_csum == calc, f"Corrupt boot0@0x2000 checksum: hdr=0x{bt0_csum:08x} calc=0x{calc:08x}"
 
     injected = 0
     for off in range(0x800000, len(head) - 0x1000, 512):
