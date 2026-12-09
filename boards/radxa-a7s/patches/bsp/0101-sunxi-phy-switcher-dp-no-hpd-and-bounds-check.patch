@@ -1,0 +1,196 @@
+--- a/bsp/drivers/usb/typec/mux/sunxi-phy-switcher.c	2026-11-25 14:35:28.511795982 +0000
++++ b/bsp/drivers/usb/typec/mux/sunxi-phy-switcher.c	2026-12-07 17:03:29.954374834 +0000
+@@ -41,6 +41,8 @@
+ 
+ 	bool hpd_status;
+ 	bool hpd_status_pre;
++	/* Keep the DP PHY lifecycle in sync on boards without physical HPD. */
++	bool typec_dp_no_hpd;
+ 
+ 	enum typec_orientation orientation;
+ 	unsigned long mode;
+@@ -78,6 +80,11 @@
+ 	[TYPEC_ORIENTATION_REVERSE]		= "REVERSE",
+ };
+ 
++static void phy_switcher_notify_hotplug_in(struct sunxi_phy_switcher *switcher);
++static void phy_switcher_notify_hotplug_out(struct sunxi_phy_switcher *switcher);
++static int sunxi_phy_sw_set(struct typec_switch_dev *sw, enum typec_orientation orientation);
++static int sunxi_phy_mux_set(struct typec_mux_dev *mux, struct typec_mux_state *state);
++
+ static const char * const typec_mode_name[] = {
+ 	[TYPEC_STATE_SAFE]			= "STATE_SAFE",
+ 	[TYPEC_STATE_USB]			= "STATE_USB",
+@@ -87,6 +94,13 @@
+ 	[TYPEC_DP_STATE_F]			= "STATE_DP_F",
+ };
+ 
++static const char *sunxi_mode_name(unsigned long mode)
++{
++	if (mode < ARRAY_SIZE(typec_mode_name) && typec_mode_name[mode])
++		return typec_mode_name[mode];
++	return "STATE_UNKNOWN";
++}
++
+ static ssize_t
+ orientation_show(struct device *dev, struct device_attribute *attr, char *buf)
+ {
+@@ -100,7 +114,7 @@
+ {
+ 	struct sunxi_phy_switcher *phy_switcher = dev_get_drvdata(dev);
+ 
+-	return sprintf(buf, "%s\n", typec_mode_name[phy_switcher->mode]);
++	return sprintf(buf, "%s\n", sunxi_mode_name(phy_switcher->mode));
+ }
+ 
+ static ssize_t
+@@ -112,9 +126,71 @@
+ 			    phy_switcher->hpd_status ? "Plugin" : "Plugout");
+ }
+ 
+-static DEVICE_ATTR_RO(orientation);
+-static DEVICE_ATTR_RO(mux);
+-static DEVICE_ATTR_RO(hotplug);
++static ssize_t
++orientation_store(struct device *dev, struct device_attribute *attr, const char *buf, size_t count)
++{
++	struct sunxi_phy_switcher *phy_switcher = dev_get_drvdata(dev);
++	enum typec_orientation orientation = TYPEC_ORIENTATION_NONE;
++
++	if (sysfs_streq(buf, "NORMAL") || sysfs_streq(buf, "1"))
++		orientation = TYPEC_ORIENTATION_NORMAL;
++	else if (sysfs_streq(buf, "REVERSE") || sysfs_streq(buf, "2"))
++		orientation = TYPEC_ORIENTATION_REVERSE;
++	else if (sysfs_streq(buf, "NONE") || sysfs_streq(buf, "0"))
++		orientation = TYPEC_ORIENTATION_NONE;
++	else
++		return -EINVAL;
++
++	sunxi_phy_sw_set(phy_switcher->sw, orientation);
++	return count;
++}
++
++static ssize_t
++mux_store(struct device *dev, struct device_attribute *attr, const char *buf, size_t count)
++{
++	struct sunxi_phy_switcher *phy_switcher = dev_get_drvdata(dev);
++	struct typec_mux_state state = { };
++
++	if (sysfs_streq(buf, "STATE_DP_C") || sysfs_streq(buf, "C") || sysfs_streq(buf, "dp"))
++		state.mode = TYPEC_DP_STATE_C;
++	else if (sysfs_streq(buf, "STATE_DP_D") || sysfs_streq(buf, "D"))
++		state.mode = TYPEC_DP_STATE_D;
++	else if (sysfs_streq(buf, "STATE_USB") || sysfs_streq(buf, "usb"))
++		state.mode = TYPEC_STATE_USB;
++	else if (sysfs_streq(buf, "STATE_SAFE") || sysfs_streq(buf, "safe"))
++		state.mode = TYPEC_STATE_SAFE;
++	else
++		return -EINVAL;
++
++	sunxi_phy_mux_set(phy_switcher->mux, &state);
++	return count;
++}
++
++static ssize_t
++hotplug_store(struct device *dev, struct device_attribute *attr, const char *buf, size_t count)
++{
++	struct sunxi_phy_switcher *phy_switcher = dev_get_drvdata(dev);
++
++	mutex_lock(&phy_switcher->lock);
++	if (sysfs_streq(buf, "Plugin") || sysfs_streq(buf, "1")) {
++		phy_switcher->hpd_status = true;
++		phy_switcher_notify_hotplug_in(phy_switcher);
++	} else if (sysfs_streq(buf, "Plugout") || sysfs_streq(buf, "0")) {
++		phy_switcher->hpd_status = false;
++		phy_switcher_notify_hotplug_out(phy_switcher);
++	} else {
++		mutex_unlock(&phy_switcher->lock);
++		return -EINVAL;
++	}
++	phy_switcher->hpd_status_pre = phy_switcher->hpd_status;
++	mutex_unlock(&phy_switcher->lock);
++
++	return count;
++}
++
++static DEVICE_ATTR_RW(orientation);
++static DEVICE_ATTR_RW(mux);
++static DEVICE_ATTR_RW(hotplug);
+ 
+ static struct attribute *phy_switcher_attrs[] = {
+ 	&dev_attr_orientation.attr,
+@@ -277,7 +353,7 @@
+ 
+ 	dev_info(phy_switcher->dev, "conf:0x%x status:0x%x mode:%ld, set mux state %s -> %s\n",
+ 		 data ? data->conf : 0, data ? data->status : 0, state->mode,
+-		 typec_mode_name[phy_switcher->mode], typec_mode_name[state->mode]);
++		 sunxi_mode_name(phy_switcher->mode), sunxi_mode_name(state->mode));
+ 
+ 	if (phy_switcher->mode != state->mode) {
+ 		/* typec plug out from DP altmode, reset current limit */
+@@ -306,6 +382,19 @@
+ 			if (phy_switcher->dp_phy)
+ 				phy_set_mode_ext(phy_switcher->dp_phy, PHY_MODE_DP, phy_switcher->phy_mode);
+ 		} else {
++			/*
++			 * The regular path only notifies the USB PHY when leaving DP Alt
++			 * Mode.  On an opt-in no-HPD board, notify the DP PHY first so it
++			 * drops its software DP extcon state and releases the connector.
++			 */
++			if (phy_switcher->typec_dp_no_hpd && phy_switcher->dp_phy &&
++			    (phy_switcher->mode == TYPEC_DP_STATE_C ||
++			     phy_switcher->mode == TYPEC_DP_STATE_D ||
++			     phy_switcher->mode == TYPEC_DP_STATE_E ||
++			     phy_switcher->mode == TYPEC_DP_STATE_F))
++				phy_set_mode_ext(phy_switcher->dp_phy, PHY_MODE_DP,
++						 phy_switcher->phy_mode);
++
+ 			if (phy_switcher->usb_phy)
+ 				phy_set_mode_ext(phy_switcher->usb_phy, PHY_MODE_USB_OTG, phy_switcher->phy_mode);
+ 		}
+@@ -394,6 +483,9 @@
+ 	}
+ 	devm_extcon_dev_register(phy_switcher->dev, phy_switcher->extcon);
+ 
++	phy_switcher->typec_dp_no_hpd =
++		of_property_read_bool(node, "allwinner,typec-dp-no-hpd");
++
+ 	/* parse delay time before DP_CMD_CONFIGURE */
+ 	ret = of_property_read_u32(node, "dp_configure_delay", &phy_switcher->dp_configure_delay);
+ 	if (ret)
+@@ -422,10 +514,31 @@
+ 		return PTR_ERR(phy_switcher->mux);
+ 	}
+ 
+-	phy_switcher->hpd_status = false;
+-	phy_switcher->hpd_status_pre = false;
+-	phy_switcher->mode = TYPEC_STATE_USB;
+-	phy_switcher->orientation = TYPEC_ORIENTATION_NONE;
++	if (of_property_read_bool(node, "allwinner,force-dp")) {
++		dev_info(dev, "Forcing DisplayPort Alt Mode (Option 1: Pin Assignment C, 4 lanes)\n");
++		phy_switcher->orientation = TYPEC_ORIENTATION_NORMAL;
++		phy_switcher->mode = TYPEC_DP_STATE_C;
++		phy_switcher->hpd_status = true;
++		phy_switcher->hpd_status_pre = true;
++
++		if (gpio_is_valid(phy_switcher->auxp_gpio))
++			gpio_set_value(phy_switcher->auxp_gpio, AUX_PULL_DOWN);
++		if (gpio_is_valid(phy_switcher->auxn_gpio))
++			gpio_set_value(phy_switcher->auxn_gpio, AUX_PULL_UP);
++
++		phy_switcher->phy_mode = phy_switcher->orientation | (phy_switcher->mode << 2) | (MUX_HOUTPLUG_IN << 6);
++
++		if (phy_switcher->dp_phy)
++			phy_set_mode_ext(phy_switcher->dp_phy, PHY_MODE_DP, phy_switcher->phy_mode);
++
++		if (phy_switcher->extcon)
++			extcon_set_state_sync(phy_switcher->extcon, EXTCON_DISP_DP, 1);
++	} else {
++		phy_switcher->hpd_status = false;
++		phy_switcher->hpd_status_pre = false;
++		phy_switcher->mode = TYPEC_STATE_USB;
++		phy_switcher->orientation = TYPEC_ORIENTATION_NONE;
++	}
+ 
+ 	dev_info(dev, "probe success\n");
+ 
