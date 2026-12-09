@@ -1,0 +1,24 @@
+--- a/bsp/drivers/iommu/sunxi-iommu-v2.c
++++ b/bsp/drivers/iommu/sunxi-iommu-v2.c
+@@ -1462,7 +1462,7 @@
+ 	master_dev->dev->of_node = child;
+ 	ret = dev_pm_domain_attach(master_dev->dev, 0);
+ 	if (ret) {
+-		dev_err(master_dev->dev, "attach fail:%d\n", ret);
++		dev_err_probe(master_dev->dev, ret, "attach failed\n");
+ 		goto err_dev;
+ 	}
+ 	ret = pm_runtime_set_active(master_dev->dev);
+@@ -1567,10 +1567,8 @@
+ 		return -ENOMEM;
+ 
+ 	ret = sunxi_iommu_probe_distribute_masters(dev, iommu);
+-	if (ret) {
+-		dev_err(dev, "master probe failed with %d\n", ret);
+-		return ret;
+-	}
++	if (ret)
++		return dev_err_probe(dev, ret, "master probe failed\n");
+ 
+ 	iopte_cache = sunxi_pgtable_alloc_pte_cache();
+ 	if (!iopte_cache) {

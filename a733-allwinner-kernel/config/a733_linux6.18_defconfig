@@ -1062,7 +1062,9 @@ CONFIG_AW_DUMP_REG=y
 #
 # IOMMU Drivers
 #
-# CONFIG_AW_IOMMU is not set
+CONFIG_AW_IOMMU=y
+CONFIG_AW_IOMMU_V2=y
+# CONFIG_AW_IOMMU_DISTRIBUTE is not set
 # end of IOMMU Drivers
 
 #
@@ -1366,7 +1368,7 @@ CONFIG_TYPEC_MUX_SUNXI_PHY_SWITCHER=y
 #
 # TWI Drivers
 #
-CONFIG_AW_TWI=y
+# CONFIG_AW_TWI is not set
 # end of TWI Drivers
 
 #

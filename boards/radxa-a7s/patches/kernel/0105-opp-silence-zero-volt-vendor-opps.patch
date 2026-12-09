@@ -1,0 +1,39 @@
+--- a/drivers/opp/core.c
++++ b/drivers/opp/core.c
+@@ -1942,6 +1942,20 @@
+ 		if (!regulator_is_supported_voltage(reg,
+ 					opp->supplies[i].u_volt_min,
+ 					opp->supplies[i].u_volt_max)) {
++			/*
++			 * Some vendor OPP tables encode an OPP that is not part
++			 * of the variant selected at runtime (e.g. the Allwinner
++			 * sun60iw2 DCXO/VF ladders) as a zero voltage. No
++			 * regulator can supply 0V and this is expected, not a
++			 * misconfiguration: report it only at debug level.
++			 */
++			if (opp->supplies[i].u_volt_min == 0 &&
++			    opp->supplies[i].u_volt_max == 0) {
++				pr_debug("%s: OPP not applicable to the active variant\n",
++					 __func__);
++				return false;
++			}
++
+ 			pr_warn("%s: OPP minuV: %lu maxuV: %lu, not supported by regulator\n",
+ 				__func__, opp->supplies[i].u_volt_min,
+ 				opp->supplies[i].u_volt_max);
+@@ -2092,8 +2106,13 @@
+ 
+ 	if (!_opp_supported_by_regulators(new_opp, opp_table)) {
+ 		new_opp->available = false;
+-		dev_warn(dev, "%s: OPP not supported by regulators (%lu)\n",
+-			 __func__, new_opp->rates[0]);
++		if (new_opp->supplies[0].u_volt_min == 0 &&
++		    new_opp->supplies[0].u_volt_max == 0)
++			dev_dbg(dev, "%s: OPP not applicable to the active variant (%lu)\n",
++				__func__, new_opp->rates[0]);
++		else
++			dev_warn(dev, "%s: OPP not supported by regulators (%lu)\n",
++				 __func__, new_opp->rates[0]);
+ 	}
+ 
+ 	/* required-opps not fully initialized yet */

@@ -1,0 +1,12 @@
+--- a/bsp/drivers/iommu/sunxi-iommu-v2.c
++++ b/bsp/drivers/iommu/sunxi-iommu-v2.c
+@@ -864,7 +864,8 @@ static void sunxi_iommu_domain_free(struct iommu_domain *domain)
+ }
+ 
+ static int sunxi_iommu_attach_dev(struct iommu_domain *domain,
+-				  struct device *dev)
++				  struct device *dev,
++				  struct iommu_domain *old)
+ {
+ 	return 0;
+ }

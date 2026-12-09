@@ -1,0 +1,21 @@
+--- a/bsp/drivers/usb/host/sunxi-hci.c
++++ b/bsp/drivers/usb/host/sunxi-hci.c
+@@ -2089,17 +2089,11 @@
+ #endif
+ 
+ 
+-#if !IS_ENABLED(CONFIG_ARCH_SUN8IW20) && !IS_ENABLED(CONFIG_ARCH_SUN20IW1) && !IS_ENABLED(CONFIG_ARCH_SUN50IW12) \
+-	&& !IS_ENABLED(CONFIG_ARCH_SUN55IW3) && !IS_ENABLED(CONFIG_ARCH_SUN60IW2) && !IS_ENABLED(CONFIG_ARCH_SUN8IW21) \
+-	&& !IS_ENABLED(CONFIG_ARCH_SUN55IW6) && !IS_ENABLED(CONFIG_ARCH_SUN300IW1) && !IS_ENABLED(CONFIG_ARCH_SUN8IW17) \
+-	&& !IS_ENABLED(CONFIG_ARCH_SUN65IW1) && !IS_ENABLED(CONFIG_ARCH_SUN251IW1)
+-
+-	sunxi_hci->clk_phy = devm_clk_get(&pdev->dev, "phy");
++	sunxi_hci->clk_phy = devm_clk_get_optional(&pdev->dev, "phy");
+ 	if (IS_ERR(sunxi_hci->clk_phy)) {
+ 		sunxi_err(&pdev->dev, "Could not get phy clock\n");
+ 		return PTR_ERR(sunxi_hci->clk_phy);
+ 	}
+-#endif
+ 
+ 
+ 	if (sunxi_hci->hsic_flag) {

@@ -1,0 +1,9 @@
+Add Orange Pi 4 Pro DTB to the allwinner dts Makefile.
+
+--- a/arch/arm64/boot/dts/allwinner/Makefile	2026-10-14 08:04:39.410823938 +0100
++++ b/arch/arm64/boot/dts/allwinner/Makefile	2026-10-14 08:04:39.414976197 +0100
+@@ -62,3 +62,4 @@
+ dtb-$(CONFIG_ARCH_SUNXI) += sun60i-a733-cubie-a7a.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun60i-a733-cubie-a7s.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun60i-a733-cubie-a7z.dtb
++dtb-$(CONFIG_ARCH_SUNXI) += sun60i-a733-orangepi-4-pro.dtb

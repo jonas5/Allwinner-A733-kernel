@@ -1,0 +1,22 @@
+--- a/bsp/drivers/stmmac/dwmac-sunxi.c
++++ b/bsp/drivers/stmmac/dwmac-sunxi.c
+@@ -200,8 +200,7 @@
+ 	if (!IS_ERR(chip->dwmac3v3_supply)) {
+ 		ret = regulator_set_voltage(chip->dwmac3v3_supply, 3300000, 3300000);
+ 		if (ret) {
+-			sunxi_err(chip->dev, "Set dwmac3v3-supply voltage 3300000 failed %d\n", ret);
+-			goto err_dwmac3v3;
++			sunxi_debug(chip->dev, "Set dwmac3v3-supply voltage 3300000 skipped (%d)\n", ret);
+ 		}
+ 
+ 		ret = regulator_enable(chip->dwmac3v3_supply);
+@@ -215,8 +214,7 @@
+ 	if (!IS_ERR(chip->phy3v3_supply)) {
+ 		ret = regulator_set_voltage(chip->phy3v3_supply, 3300000, 3300000);
+ 		if (ret) {
+-			sunxi_err(chip->dev, "Set phy3v3-supply voltage 3300000 failed %d\n", ret);
+-			goto err_phy3v3;
++			sunxi_debug(chip->dev, "Set phy3v3-supply voltage 3300000 skipped (%d)\n", ret);
+ 		}
+ 
+ 		ret = regulator_enable(chip->phy3v3_supply);

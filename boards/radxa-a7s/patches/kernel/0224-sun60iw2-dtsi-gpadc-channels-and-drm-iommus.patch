@@ -1,0 +1,54 @@
+--- a/arch/arm64/boot/dts/allwinner/sun60iw2p1.dtsi
++++ b/arch/arm64/boot/dts/allwinner/sun60iw2p1.dtsi
+@@ -2174,7 +2174,41 @@
+ 			resets = <&ccu RST_BUS_GPADC0>;
+ 			interrupts = <GIC_SPI 38 IRQ_TYPE_LEVEL_HIGH>;
+ 			#io-channel-cells = <1>;
++			#address-cells = <1>;
++			#size-cells = <0>;
+ 			status = "disabled";
++
++			channel@0 {
++				reg = <0>;
++			};
++
++			channel@1 {
++				reg = <1>;
++			};
++
++			channel@2 {
++				reg = <2>;
++			};
++
++			channel@3 {
++				reg = <3>;
++			};
++
++			channel@4 {
++				reg = <4>;
++			};
++
++			channel@5 {
++				reg = <5>;
++			};
++
++			channel@6 {
++				reg = <6>;
++			};
++
++			channel@7 {
++				reg = <7>;
++			};
+ 		};
+ 
+ 		irrx: irrx@2526000 {
+@@ -3567,6 +3601,9 @@
+ 
+ 		sunxi_drm: sunxi-drm {
+ 			compatible = "allwinner,sunxi-drm";
++			/* The DRM master does the DE's DMA through its own device,
++			 * so it carries the DE's IOMMU master id as well. */
++			iommus = <&mmu_aw 8 1>;
+ 			fb_base = <0>;
+ 			status = "okay";
+ 		};

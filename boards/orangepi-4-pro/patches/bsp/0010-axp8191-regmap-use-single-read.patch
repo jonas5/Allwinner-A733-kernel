@@ -1,0 +1,10 @@
+--- a/bsp/drivers/power/mfd/axp2101.c
++++ b/bsp/drivers/power/mfd/axp2101.c
+@@ -582,6 +582,7 @@
+ 	.wr_table	= &axp8191_writeable_table,
+ 	.volatile_table	= &axp8191_volatile_table,
+ 	.max_register	= AXP8191_DCDC_DEBUG4,
++	.use_single_read = true,
+ 	.use_single_write = true,
+ 	.cache_type	= REGCACHE_RBTREE,
+ };

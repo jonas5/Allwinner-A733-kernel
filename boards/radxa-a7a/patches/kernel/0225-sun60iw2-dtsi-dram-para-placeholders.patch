@@ -1,0 +1,41 @@
+--- a/arch/arm64/boot/dts/allwinner/sun60iw2p1.dtsi
++++ b/arch/arm64/boot/dts/allwinner/sun60iw2p1.dtsi
+@@ -715,6 +715,38 @@
+ 		compatible = "allwinner,dram";
+ 		clocks = <&ccu CLK_PLL_DDR>;
+ 		clock-names = "pll_ddr";
++		dram_para00 = <0x0>;
++		dram_para01 = <0x0>;
++		dram_para02 = <0x0>;
++		dram_para03 = <0x0>;
++		dram_para04 = <0x0>;
++		dram_para05 = <0x0>;
++		dram_para06 = <0x0>;
++		dram_para07 = <0x0>;
++		dram_para08 = <0x0>;
++		dram_para09 = <0x0>;
++		dram_para10 = <0x0>;
++		dram_para11 = <0x0>;
++		dram_para12 = <0x0>;
++		dram_para13 = <0x0>;
++		dram_para14 = <0x0>;
++		dram_para15 = <0x0>;
++		dram_para16 = <0x0>;
++		dram_para17 = <0x0>;
++		dram_para18 = <0x0>;
++		dram_para19 = <0x0>;
++		dram_para20 = <0x0>;
++		dram_para21 = <0x0>;
++		dram_para22 = <0x0>;
++		dram_para23 = <0x0>;
++		dram_para24 = <0x0>;
++		dram_para25 = <0x0>;
++		dram_para26 = <0x0>;
++		dram_para27 = <0x0>;
++		dram_para28 = <0x0>;
++		dram_para29 = <0x0>;
++		dram_para30 = <0x0>;
++		dram_para31 = <0x0>;
+ 	};
+ 
+ 	ddr_clk: clk_ddr {

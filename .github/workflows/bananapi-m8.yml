@@ -77,12 +77,10 @@ jobs:
       - name: Build Banana Pi BPI-M8 Linux 6.18 Image
         run: |
           git -C orangepi-build apply ../patch/orangepi-build.patch || true
-          mkdir -p orangepi-build/external/patch/kernel/sun60iw2-next
-          cp -f patch/kernel/*.patch orangepi-build/external/patch/kernel/sun60iw2-next/ 2>/dev/null || true
-          cp -f boards/bananapi-m8/patches/kernel/*.patch orangepi-build/external/patch/kernel/sun60iw2-next/ 2>/dev/null || true
-          mkdir -p orangepi-build/external/patch/kernel/sun60iw2-next-bsp
-          cp -f patch/bsp/*.patch orangepi-build/external/patch/kernel/sun60iw2-next-bsp/ 2>/dev/null || true
-          cp -f boards/bananapi-m8/patches/bsp/*.patch orangepi-build/external/patch/kernel/sun60iw2-next-bsp/ 2>/dev/null || true
+          rm -rf orangepi-build/external/patch/kernel/sun60iw2-next orangepi-build/external/patch/kernel/sun60iw2-next-bsp
+          mkdir -p orangepi-build/external/patch/kernel/sun60iw2-next orangepi-build/external/patch/kernel/sun60iw2-next-bsp
+          cp -f boards/bananapi-m8/patches/kernel/*.patch orangepi-build/external/patch/kernel/sun60iw2-next/
+          cp -f boards/bananapi-m8/patches/bsp/*.patch orangepi-build/external/patch/kernel/sun60iw2-next-bsp/
           mkdir -p orangepi-build/external/config/kernel
           cp -f a733-allwinner-kernel/config/a733_linux6.18_defconfig orangepi-build/external/config/kernel/linux-sun60iw2-next-a733.config
 
@@ -102,6 +100,7 @@ jobs:
           sudo ./build.sh \
             BOARD=orangepi4pro \
             BRANCH=next \
+            EXIT_PATCHING_ERROR=yes \
             BUILD_OPT=image \
             RELEASE=${{ inputs.release || 'trixie' }} \
             BUILD_MINIMAL=${BUILD_MINIMAL} \

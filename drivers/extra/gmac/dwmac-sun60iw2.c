@@ -542,6 +542,31 @@ static int sunxi_dwmac_probe(struct platform_device *pdev)
 	if (ret)
 		return ret;
 
+	{
+		struct net_device *ndev = platform_get_drvdata(pdev);
+		if (ndev) {
+			struct stmmac_priv *priv = netdev_priv(ndev);
+
+			/* 1. GMAC-210 DMA engine is strictly 32-bit (0~4G).
+			 * Strip NETIF_F_HIGHDMA so the Linux network stack never allocates
+			 * TX socket buffers from normal memory above 4GB (> 0x100000000).
+			 * This permanently eliminates DMA address truncation bus lockups.
+			 */
+			ndev->features &= ~NETIF_F_HIGHDMA;
+			ndev->hw_features &= ~NETIF_F_HIGHDMA;
+			ndev->vlan_features &= ~NETIF_F_HIGHDMA;
+
+			/* 2. Permanently disable IEEE 802.3x Flow Control / PAUSE frames.
+			 * Prevents the MAC from ever emitting pause frame storms that
+			 * paralyze the upstream network switch.
+			 */
+			if (priv->hw)
+				priv->hw->link.caps &= ~(MAC_SYM_PAUSE | MAC_ASYM_PAUSE);
+
+			dev_info(&pdev->dev, "Hardened: NETIF_F_HIGHDMA stripped (32-bit safe), Flow Control PAUSE disabled\n");
+		}
+	}
+
 	dev_info(&pdev->dev, "probe success (Version %s)\n", DWMAC_MODULE_VERSION);
 
 	return 0;

@@ -1,0 +1,27 @@
+--- a/bsp/drivers/clk/sunxi-ng/ccu_common.c
++++ b/bsp/drivers/clk/sunxi-ng/ccu_common.c
+@@ -23,6 +23,14 @@
+ 
+ #define SUNXI_CCU_COMMON_VERSION	"1.2.4"
+ 
++/*
++ * clkdev stores the connection ID in a fixed-size buffer (MAX_CON_ID, 16 bytes
++ * incl. the NUL, in drivers/clk/clkdev.c) and warns for every lookup whose
++ * name does not fit.  These lookups only back the debugfs clock test, so do
++ * not register the clock names that cannot fit.
++ */
++#define SUNXI_CCU_CLKDEV_CON_ID_MAX	16
++
+ static DEFINE_SPINLOCK(ccu_lock);
+ 
+ #if (defined CONFIG_AW_FPGA_BOARD)
+@@ -323,7 +331,8 @@
+ 
+ /* add this CONFIG for clk SATA */
+ #if IS_ENABLED(CONFIG_AW_CCU_DEBUG)
+-		clk_hw_register_clkdev(hw, name, NULL);
++		if (strlen(name) < SUNXI_CCU_CLKDEV_CON_ID_MAX)
++			clk_hw_register_clkdev(hw, name, NULL);
+ #endif
+ 
+ 		if (ret) {

@@ -24,7 +24,7 @@ modules/
 release_artifacts/
 
 # Private hardware-bound driver packages and scripts
-bsp/
+/bsp/
 private/
 private-driver-pack/
 private-driver-pack.tar.gz

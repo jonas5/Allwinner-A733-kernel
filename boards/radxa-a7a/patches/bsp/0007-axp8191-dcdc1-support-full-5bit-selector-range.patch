@@ -1,0 +1,50 @@
+--- a/bsp/drivers/power/regulator/axp2101-regulator.c
++++ b/bsp/drivers/power/regulator/axp2101-regulator.c
+@@ -1268,6 +1268,7 @@
+ 
+ static struct linear_range axp8191_dcdc1_ranges[] = {
+ 	REGULATOR_LINEAR_RANGE(1000000, 0x0, 0x1c, 100000),
++	REGULATOR_LINEAR_RANGE(3800000, 0x1d, 0x1f, 0),
+ };
+ 
+ static struct linear_range axp8191_dcdc2_ranges[] = {
+@@ -1317,7 +1318,7 @@
+ static const struct regulator_desc axp8191_regulators[] = {
+ 	AXP_DESC_RANGES_VOL_DELAY
+ 			(AXP8191, DCDC1, "dcdc1", "vin-ps", axp8191_dcdc1_ranges,
+-			0x1d, AXP8191_DC1OUT_VOL, GENMASK(4, 0),
++			0x20, AXP8191_DC1OUT_VOL, GENMASK(4, 0),
+ 			AXP8191_DCDC_CTL1, BIT(0)),
+ 	AXP_DESC_RANGES_VOL_DELAY
+ 			(AXP8191, DCDC2, "dcdc2", "vin-ps", axp8191_dcdc2_ranges,
+@@ -1792,10 +1793,15 @@
+ 		regulators = axp858_regulators;
+ 		nregulators = AXP858_REG_ID_MAX;
+ 		break;
+-	case AXP8191_ID:
++	case AXP8191_ID: {
++		unsigned int dc1 = 0, dc2 = 0;
++		regmap_read(axp20x->regmap, AXP8191_DC1OUT_VOL, &dc1);
++		regmap_read(axp20x->regmap, AXP8191_DC2OUT_VOL, &dc2);
++		dev_info(&pdev->dev, "axp8191 probe reg: DC1=0x%02x DC2=0x%02x\n", dc1, dc2);
+ 		regulators = axp8191_regulators;
+ 		nregulators = AXP8191_REG_ID_MAX;
+ 		break;
++	}
+ 	case AXP803_ID:
+ 		regulators = axp803_regulators;
+ 		nregulators = AXP803_REG_ID_MAX;
+@@ -1876,10 +1882,9 @@
+ 
+ 		rdev = devm_regulator_register(&pdev->dev, desc, &config);
+ 		if (IS_ERR(rdev)) {
+-			PMIC_DEV_ERR(&pdev->dev, "Failed to register %s\n",
+-				regulators[i].name);
+-
+-			return PTR_ERR(rdev);
++			PMIC_DEV_ERR(&pdev->dev, "Failed to register %s (%ld), continuing\n",
++				regulators[i].name, PTR_ERR(rdev));
++			continue;
+ 		}
+ 
+ 		rdev_data = devm_kzalloc(&pdev->dev, sizeof(*rdev_data), GFP_KERNEL);

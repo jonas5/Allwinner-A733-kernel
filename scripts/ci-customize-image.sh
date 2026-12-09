@@ -8,6 +8,9 @@ set -euo pipefail
 : "${DTB_NAME:?}" "${IMG_PREFIX:?}" "${ENV_FILE:?}" "${RELEASE_FILE:?}" "${MOTD_FILE:?}"
 : "${RELEASE:?}" "${FLAVOUR:?}"
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${SCRIPT_DIR}/ci-common.sh"
+
 RAW_IMG=$(find orangepi-build/output/ -type f -name "*.img" | head -n 1)
 test -n "$RAW_IMG"
 KVER_RAW=$(basename "$RAW_IMG" | grep -oP "linux\K6\.[0-9]+(\.[0-9]+)?" || echo "6.18")
@@ -17,76 +20,24 @@ sudo mv "$RAW_IMG" "$OUT_IMG"
 UBOOT_BIN="u-boot-mainline-framebuffer/u-boot.bin"
 test -f "$UBOOT_BIN"
 
-# Preserve Allwinner boot0 (eGON.BT0 at sector 16/256 for LPDDR5 DRAM init) and
-# inject our mainline framebuffer u-boot.bin into TOC1 (sunxi-package) item[0].
-sudo python3 - "$OUT_IMG" "$UBOOT_BIN" << 'TOC1_PY'
-import sys, struct
-
-img_path, uboot_path = sys.argv[1], sys.argv[2]
-uboot_bin = open(uboot_path, "rb").read()
-assert uboot_bin[4:9] == b"uboot", f"Unexpected u-boot.bin header: {uboot_bin[:16]!r}"
-
-with open(img_path, "r+b") as f:
-    head = f.read(32 * 1024 * 1024)
-    assert head[0x2004:0x200c] == b"eGON.BT0", f"Missing boot0 eGON.BT0 at 0x2004: {head[0x2000:0x2010]!r}"
-
-    injected = 0
-    for off in range(0x800000, len(head) - 0x1000, 512):
-        if head[off:off+16] != b"sunxi-package\x00\x00\x00":
-            continue
-        valid_len = struct.unpack_from("<I", head, off + 0x24)[0]
-        if valid_len < 0x1000 or off + valid_len > len(head):
-            continue
-        item_name = head[off + 0x40 : off + 0x80].split(b"\x00", 1)[0]
-        item_off, item_len = struct.unpack_from("<II", head, off + 0x80)
-        if item_name != b"u-boot":
-            continue
-        items_nr = struct.unpack_from("<I", head, off + 0x20)[0]
-        next_off = struct.unpack_from("<I", head, off + 0x40 + 368 + 0x40)[0] if items_nr > 1 else valid_len
-        shift = 0
-        if len(uboot_bin) > next_off - item_off:
-            new_end = (item_off + len(uboot_bin) + 511) & ~511
-            shift = new_end - next_off
-        new_valid_len = (valid_len + shift + 511) & ~511
-        limit = 0x1004000 if off == 0xc00000 else 0x2000000
-        assert off + new_valid_len <= limit, f"TOC1 ({new_valid_len}) overflows slot at 0x{off:x}"
-
-        toc1 = bytearray(new_valid_len)
-        toc1[:next_off] = head[off : off + next_off]
-        if valid_len > next_off:
-            toc1[next_off + shift : valid_len + shift] = head[off + next_off : off + valid_len]
-        struct.pack_into("<I", toc1, 0x24, new_valid_len)
-        if shift:
-            for k in range(1, items_nr):
-                k_off = 0x40 + k * 368 + 0x40
-                old_k_off = struct.unpack_from("<I", toc1, k_off)[0]
-                struct.pack_into("<I", toc1, k_off, old_k_off + shift)
-
-        toc1[item_off : item_off + len(uboot_bin)] = uboot_bin
-        slot_end = next_off + shift
-        if item_off + len(uboot_bin) < slot_end:
-            toc1[item_off + len(uboot_bin) : slot_end] = b"\x00" * (slot_end - (item_off + len(uboot_bin)))
-        struct.pack_into("<I", toc1, 0x40 + 0x44, len(uboot_bin))
-        STAMP = 0x5f0a6c39
-        csum = 0
-        for i in range(0, new_valid_len, 4):
-            val = STAMP if i == 0x14 else struct.unpack_from("<I", toc1, i)[0]
-            csum = (csum + val) & 0xffffffff
-        struct.pack_into("<I", toc1, 0x14, csum)
-
-        f.seek(off)
-        f.write(toc1)
-        injected += 1
-        print(f"[*] Injected {uboot_path} ({len(uboot_bin)} bytes) into TOC1 @ 0x{off:x}, csum=0x{csum:08x}")
-
-    assert injected > 0, "No sunxi-package TOC1 u-boot slot found in image!"
-TOC1_PY
+# Flash board-specific boot0 + TOC1 (if provided in boards/<board>/bootloader/) and inject
+# our freshly compiled mainline framebuffer u-boot.bin into all sunxi-package TOC1 slots.
+ci_flash_board_bootloader "$OUT_IMG" "$BOARD_DIR" "$UBOOT_BIN"
 
 LOOP=""
 MNT="/mnt/ci_${BOARD_DIR}"
+QEMU_TMP=""
 cleanup() {
   set +e
-  if [ -n "$MNT" ] && mountpoint -q "$MNT"; then
+  for sub in dev sys proc; do
+    if [ -n "$MNT" ] && mountpoint -q "$MNT/$sub" 2>/dev/null; then
+      sudo umount -lf "$MNT/$sub" 2>/dev/null || true
+    fi
+  done
+  if [ -n "$QEMU_TMP" ] && [ -e "$QEMU_TMP" ]; then
+    sudo rm -f "$QEMU_TMP" 2>/dev/null || true
+  fi
+  if [ -n "$MNT" ] && mountpoint -q "$MNT" 2>/dev/null; then
     sudo umount "$MNT"
   fi
   if [ -n "$LOOP" ]; then
@@ -102,25 +53,8 @@ sleep 1
 sudo mkdir -p "$MNT"
 sudo mount "${LOOP}p1" "$MNT"
 
-# 1. Install board DTB with 25 MHz MMC safety clamp
-DTB=$(find "boards/${BOARD_DIR}" -name "${DTB_NAME}" | head -n 1)
-[ -n "$DTB" ] || DTB=$(find "boards/${BOARD_DIR}" -name "*.dtb" | head -n 1)
-test -n "$DTB"
-
-TMP_DTB="/tmp/clamped_${BOARD_DIR}.dtb"
-cp -f "$DTB" "$TMP_DTB"
-fdtput -t u "$TMP_DTB" /soc@3000000/mmc@4020000 max-frequency 25000000 || true
-for prop in sd-uhs-sdr50 sd-uhs-ddr50 sd-uhs-sdr104 vqmmc-supply; do
-  fdtput -d "$TMP_DTB" /soc@3000000/mmc@4020000 "$prop" 2>/dev/null || true
-done
-
-sudo cp -f "$TMP_DTB" "$MNT/boot/board.dtb"
-sudo mkdir -p "$MNT/boot/dtb/allwinner"
-sudo cp -f "$TMP_DTB" "$MNT/boot/dtb/allwinner/${DTB_NAME}"
-for dtb_dir in "$MNT"/boot/dtb-*/allwinner; do
-  [ -d "$dtb_dir" ] && sudo cp -f "$TMP_DTB" "${dtb_dir}/${DTB_NAME}"
-done
-rm -f "$TMP_DTB"
+# 1. Install board DTB
+ci_install_board_dtb "$MNT" "$BOARD_DIR" "$DTB_NAME"
 
 # 2. Boot bitmaps & board-specific boot environment / boot.scr
 [ -f "boards/${BOARD_DIR}/boot.bmp" ] && sudo cp -f "boards/${BOARD_DIR}/boot.bmp" "$MNT/boot/boot.bmp"
@@ -130,28 +64,39 @@ if [ -f "$MNT/boot/orangepiEnv.txt" ]; then
   sudo cp -f "$MNT/boot/orangepiEnv.txt" "$MNT/boot/${ENV_FILE}"
   sudo rm -f "$MNT/boot/orangepiEnv.txt"
 fi
+
+if [ "${BOARD_DIR}" = "radxa-a7s" ]; then
+  # Match working local Radxa Cubie A7S release (full UART logging + tty1 + masked plymouth)
+  EXTRA_KERNEL_ARGS="loglevel=4 log_buf_len=4M cma=256M swiotlb=65536 cpuidle.off=1 nohz=off net.ifnames=0 regulator_ignore_unused clk_ignore_unused systemd.journald.forward_to_console=1 systemd.show_status=1 deferred_probe_timeout=5"
+  CONSOLE_CMDLINE="earlycon=uart8250,mmio32,0x02500000 console=tty1 console=ttyS0,115200"
+  ENV_VERBOSITY="4"
+  ENV_BOOTLOGO="false"
+elif [ "${BOARD_DIR}" = "radxa-a7a" ]; then
+  EXTRA_KERNEL_ARGS="loglevel=7 cma=256M net.ifnames=0 regulator_ignore_unused clk_ignore_unused cpuidle.off=1"
+  CONSOLE_CMDLINE="earlycon=uart8250,mmio32,0x02500000 console=ttyS0,115200 console=tty2"
+  ENV_VERBOSITY="0"
+  ENV_BOOTLOGO="true"
+else
+  EXTRA_KERNEL_ARGS="loglevel=7 cma=256M net.ifnames=0 regulator_ignore_unused clk_ignore_unused"
+  CONSOLE_CMDLINE="earlycon=uart8250,mmio32,0x02500000 console=ttyS0,115200 console=tty2"
+  ENV_VERBOSITY="0"
+  ENV_BOOTLOGO="true"
+fi
+
 if [ -f "$MNT/boot/${ENV_FILE}" ]; then
   sudo sed -i \
-    -e "s/^verbosity=.*/verbosity=0/" \
-    -e "s/^bootlogo=.*/bootlogo=true/" \
+    -e "s/^verbosity=.*/verbosity=${ENV_VERBOSITY}/" \
+    -e "s/^bootlogo=.*/bootlogo=${ENV_BOOTLOGO}/" \
     -e "s/^console=.*/console=both/" \
     -e "s|^fdtfile=.*|fdtfile=allwinner/${DTB_NAME}|" \
     "$MNT/boot/${ENV_FILE}"
   grep -q "^fdtfile=" "$MNT/boot/${ENV_FILE}" || echo "fdtfile=allwinner/${DTB_NAME}" | sudo tee -a "$MNT/boot/${ENV_FILE}" >/dev/null
-  grep -q "^extraargs=" "$MNT/boot/${ENV_FILE}" || echo "extraargs=quiet vt.global_cursor_default=0" | sudo tee -a "$MNT/boot/${ENV_FILE}" >/dev/null
-fi
-
-EXTRA_KERNEL_ARGS="loglevel=7 cma=256M net.ifnames=0 regulator_ignore_unused clk_ignore_unused"
-if [ "${BOARD_DIR}" = "radxa-a7s" ] || [ "${BOARD_DIR}" = "radxa-a7a" ]; then
-  EXTRA_KERNEL_ARGS="loglevel=7 cma=256M net.ifnames=0 regulator_ignore_unused clk_ignore_unused cpuidle.off=1"
-fi
-if [ -f "$MNT/boot/${ENV_FILE}" ]; then
   sudo sed -i "s/^extraargs=.*/extraargs=${EXTRA_KERNEL_ARGS}/" "$MNT/boot/${ENV_FILE}"
   grep -q "^extraargs=" "$MNT/boot/${ENV_FILE}" || echo "extraargs=${EXTRA_KERNEL_ARGS}" | sudo tee -a "$MNT/boot/${ENV_FILE}" >/dev/null
 fi
 
 VMLINUX_PATH=$(find "$MNT/boot" -maxdepth 1 -type f \( -name "vmlinux-*" -o -name "Image" \) | head -n 1)
-INITRD_PATH=$(find "$MNT/boot" -maxdepth 1 -type f -name "initrd.img-*" | head -n 1)
+INITRD_PATH=$(find "$MNT/boot" -maxdepth 1 -type f -name "initrd.img-*" | head -n 1 || true)
 ROOT_UUID=$(sudo blkid -s UUID -o value "${LOOP}p1" 2>/dev/null || true)
 ROOT_DEV="/dev/mmcblk0p1"
 [ -n "$ROOT_UUID" ] && ROOT_DEV="UUID=${ROOT_UUID}"
@@ -160,7 +105,7 @@ if [ -n "$VMLINUX_PATH" ]; then
   VMLINUX_BASE=$(basename "$VMLINUX_PATH")
   INITRD_LINE=""
   [ -n "$INITRD_PATH" ] && INITRD_LINE="      initrd /boot/$(basename "$INITRD_PATH")"
-  sudo mkdir -p "$MNT/boot/extlinux"
+  sudo mkdir -p "$MNT/boot/extlinux" "$MNT/extlinux"
   sudo tee "$MNT/boot/extlinux/extlinux.conf" >/dev/null << EXT_EOF
 menu title ${BOARD_NAME} Boot Options
 timeout 3
@@ -171,21 +116,33 @@ label ${BOARD_HOST}-default
       linux /boot/${VMLINUX_BASE}
 ${INITRD_LINE}
       fdt /boot/board.dtb
-      append root=${ROOT_DEV} rootwait earlycon=uart8250,mmio32,0x02500000 console=ttyS0,115200 console=tty2 ${EXTRA_KERNEL_ARGS}
+      append root=${ROOT_DEV} rootwait rootdelay=1 ${CONSOLE_CMDLINE} ${EXTRA_KERNEL_ARGS}
 EXT_EOF
-  # Also ensure uImage uses arm64 architecture header for boot.scr fallback
+  sudo cp -f "$MNT/boot/extlinux/extlinux.conf" "$MNT/extlinux/extlinux.conf"
   sudo mkimage -A arm64 -O linux -T kernel -C none -a 0x41000000 -e 0x41000000 -n "Linux-${KVER_RAW}" -d "$VMLINUX_PATH" "$MNT/boot/uImage" >/dev/null
 fi
 
 if [ -f "$MNT/boot/boot.cmd" ]; then
   sudo sed -i \
     -e "s/orangepiEnv\.txt/${ENV_FILE}/g" \
-    -e "s/console=tty1/console=tty2/g" \
-    -e "s/setenv verbosity \"7\"/setenv verbosity \"0\"/g" \
-    -e "s/setenv bootlogo \"false\"/setenv bootlogo \"true\"/g" \
-    -e "s/splash=verbose/quiet vt.global_cursor_default=0/g" \
     -e "s/sun60i-a733-orangepi-4-pro\.dtb/${DTB_NAME}/g" \
     "$MNT/boot/boot.cmd"
+  if [ "${BOARD_DIR}" = "radxa-a7s" ]; then
+    sudo sed -i \
+      -e 's/console=tty2/console=tty1/g' \
+      -e 's/setenv verbosity "0"/setenv verbosity "4"/g' \
+      -e 's/setenv verbosity "7"/setenv verbosity "4"/g' \
+      -e 's/setenv bootlogo "true"/setenv bootlogo "false"/g' \
+      -e 's/splash plymouth\.ignore-serial-consoles //g' \
+      "$MNT/boot/boot.cmd"
+  else
+    sudo sed -i \
+      -e 's/console=tty1/console=tty2/g' \
+      -e 's/setenv verbosity "7"/setenv verbosity "0"/g' \
+      -e 's/setenv bootlogo "false"/setenv bootlogo "true"/g' \
+      -e 's/splash=verbose/quiet vt.global_cursor_default=0/g' \
+      "$MNT/boot/boot.cmd"
+  fi
   sudo mkimage -C none -A arm64 -T script -d "$MNT/boot/boot.cmd" "$MNT/boot/boot.scr"
 fi
 
@@ -194,7 +151,6 @@ sudo rm -f "$MNT/etc/orangepi"* "$MNT/etc/motd" "$MNT/etc/legal" \
   "$MNT/etc/profile.d/"*orangepi* \
   "$MNT/etc/update-motd.d/"*orangepi* "$MNT/etc/update-motd.d/"*radxa* "$MNT/etc/update-motd.d/"*bananapi* 2>/dev/null || true
 
-# Rename /etc/cron.d, /etc/cron.daily, and /etc/apt/apt.conf.d orangepi-* files to a733-allwinner-*
 for f in "$MNT/etc/cron.d/"*orangepi* "$MNT/etc/cron.daily/"*orangepi* "$MNT/etc/apt/apt.conf.d/"*orangepi*; do
   [ -e "$f" ] || continue
   new_f="$(dirname "$f")/$(basename "$f" | sed 's/orangepi/a733-allwinner/g')"
@@ -202,12 +158,10 @@ for f in "$MNT/etc/cron.d/"*orangepi* "$MNT/etc/cron.daily/"*orangepi* "$MNT/etc
   sudo sed -i 's/Orange Pi/A733-AllWinner/gi' "$new_f" 2>/dev/null || true
 done
 
-# Remove legacy orangepi firstrun/resize services (replaced by sbc-onboarding & sbc-resize-filesystem)
 for legacy_svc in orangepi-resize-filesystem.service orangepi-firstrun.service orangepi-firstrun-config.service; do
-  sudo rm -f "$MNT/etc/systemd/system/"*".wants/$legacy_svc"     "$MNT/etc/systemd/system/$legacy_svc"     "$MNT/lib/systemd/system/$legacy_svc"     "$MNT/usr/lib/systemd/system/$legacy_svc" 2>/dev/null || true
+  sudo rm -f "$MNT/etc/systemd/system/"*".wants/$legacy_svc" "$MNT/etc/systemd/system/$legacy_svc" "$MNT/lib/systemd/system/$legacy_svc" "$MNT/usr/lib/systemd/system/$legacy_svc" 2>/dev/null || true
 done
 
-# Rename remaining orangepi-* services to a733-allwinner-*.service
 for svc_base in hardware-optimize hardware-monitor zram-config ramlog; do
   old_svc="orangepi-${svc_base}.service"
   new_svc="a733-allwinner-${svc_base}.service"
@@ -235,7 +189,6 @@ if [ -f "$MNT/lib/systemd/system/a733-allwinner-ramlog.service" ] || [ -f "$MNT/
 After=systemd-remount-fs.service local-fs.target
 RAMLOG_EOF
 fi
-# Disable standalone dnsmasq.service (port 53 conflicts with systemd-resolved; NetworkManager manages its own dnsmasq)
 sudo rm -f "$MNT/etc/systemd/system/multi-user.target.wants/dnsmasq.service" 2>/dev/null || true
 sudo touch "$MNT/etc/motd"
 
@@ -277,7 +230,7 @@ if [ -f "boards/${BOARD_DIR}/scripts/30-radxa-sysinfo" ]; then
   sudo chmod 0755 "$MNT/etc/update-motd.d/30-radxa-sysinfo"
 fi
 
-# 4. Ensure board user exists and configure tty1 autologin + bootsplash spinner
+# 4. Ensure board user exists
 if ! grep -q "^${BOARD_USER}:" "$MNT/etc/passwd"; then
   PASS_HASH=$(openssl passwd -6 -salt "a733${BOARD_USER}" "${BOARD_USER}")
   NEXT_UID=1000
@@ -300,64 +253,10 @@ if ! grep -q "^${BOARD_USER}:" "$MNT/etc/passwd"; then
   sudo chmod 0440 "$MNT/etc/sudoers.d/010_${BOARD_USER}-nopasswd"
 fi
 
-sudo cp -f scripts/plymouth-bootsplash-spinner "$MNT/usr/local/bin/plymouth-bootsplash-spinner"
-sudo chmod 0755 "$MNT/usr/local/bin/plymouth-bootsplash-spinner"
+# 5. Systemd hardening, UART console, and per-board bootsplash
+ci_install_common_hardening "$MNT"
+ci_configure_uart_and_splash "$MNT" "$BOARD_DIR" "$BOARD_NAME" "$BOARD_USER"
 
-sudo tee "$MNT/etc/systemd/system/plymouth-bootsplash.service" >/dev/null << SVC_EOF
-[Unit]
-Description=${BOARD_NAME} Framebuffer Boot Splash Spinner
-DefaultDependencies=no
-After=systemd-udevd.service
-Before=getty.target systemd-user-sessions.service plymouth-quit.service getty@tty1.service
-Conflicts=shutdown.target reboot.target
-
-[Service]
-Type=simple
-ExecStart=/usr/local/bin/plymouth-bootsplash-spinner
-StandardOutput=null
-StandardError=null
-Restart=no
-
-[Install]
-WantedBy=sysinit.target
-SVC_EOF
-
-sudo mkdir -p "$MNT/etc/systemd/system/sysinit.target.wants"
-sudo ln -sf /etc/systemd/system/plymouth-bootsplash.service "$MNT/etc/systemd/system/sysinit.target.wants/plymouth-bootsplash.service"
-sudo ln -sf /dev/null "$MNT/etc/systemd/system/plymouth-quit-wait.service"
-sudo ln -sf /dev/null "$MNT/etc/systemd/system/plymouth-start.service"
-sudo tee "$MNT/etc/systemd/system/plymouth-quit.service" >/dev/null << PQ_EOF
-[Unit]
-Description=Terminate Framebuffer Boot Splash
-After=rc-local.service systemd-user-sessions.service
-
-[Service]
-Type=oneshot
-ExecStartPre=-/bin/chvt 1
-ExecStart=-/bin/touch /run/bootsplash-stop
-ExecStart=-/bin/systemctl --no-block stop plymouth-bootsplash.service
-RemainAfterExit=yes
-PQ_EOF
-
-sudo mkdir -p "$MNT/etc/systemd/system/getty@tty1.service.d" "$MNT/etc/systemd/system/getty.target.wants"
-sudo ln -sf /lib/systemd/system/getty@.service "$MNT/etc/systemd/system/getty.target.wants/getty@tty1.service"
-sudo tee "$MNT/etc/systemd/system/getty@tty1.service.d/override.conf" >/dev/null << TTY_EOF
-[Unit]
-Description=${BOARD_NAME} Interactive Console
-After=systemd-user-sessions.service rc-local.service plymouth-bootsplash.service
-
-[Service]
-ExecStart=
-ExecStartPre=-/bin/touch /run/bootsplash-stop
-ExecStartPre=-/bin/systemctl --no-block stop plymouth-bootsplash.service
-ExecStartPre=-/usr/bin/plymouth quit
-ExecStart=-/sbin/agetty --noclear --autologin ${BOARD_USER} %I \$TERM
-Type=idle
-Restart=always
-RestartSec=1
-TTY_EOF
-
-# 5. AIC8800 Wi-Fi 6 & MMC discard hardening
 if [ -f "boards/${BOARD_DIR}/scripts/aic8800-start.sh" ]; then
   sudo cp -f "boards/${BOARD_DIR}/scripts/aic8800-start.sh" "$MNT/usr/local/bin/aic8800-start.sh"
   sudo chmod 0755 "$MNT/usr/local/bin/aic8800-start.sh"
@@ -434,97 +333,36 @@ RESIZE_EOF
   sudo rm -f "$MNT/var/lib/misc/.filesystem_resized" 2>/dev/null || true
 fi
 
-# 5d. Full journal + systemd output on UART (ttyS0)
-sudo rm -rf "$MNT/etc/systemd/system/serial-getty@ttyS0.service.d" "$MNT/etc/systemd/system/getty.target.wants/serial-getty@ttyS0.service" 2>/dev/null || true
-sudo ln -sf /dev/null "$MNT/etc/systemd/system/serial-getty@ttyS0.service"
-sudo mkdir -p "$MNT/etc/systemd/journald.conf.d"
-sudo tee "$MNT/etc/systemd/journald.conf.d/uart.conf" >/dev/null << JOURNAL_EOF
-[Journal]
-ForwardToConsole=yes
-TTYPath=/dev/ttyS0
-MaxLevelConsole=info
-JOURNAL_EOF
-sudo tee "$MNT/etc/systemd/system/journal-to-uart.service" >/dev/null << JUART_EOF
-[Unit]
-Description=Stream Systemd Journal to UART (ttyS0)
-After=systemd-journald.service
-Wants=systemd-journald.service
-Conflicts=serial-getty@ttyS0.service
+# 5d. Build & install out-of-tree kernel modules (aic8800, dwmac-sun60iw2, maxio, sunxi_reboot_fix)
+ci_build_and_install_modules "$MNT" "$BOARD_DIR"
 
-[Service]
-Type=simple
-ExecStart=/bin/sh -c 'exec journalctl -af -n 50 --no-tail > /dev/ttyS0 2>&1'
-Restart=always
-RestartSec=1
-StandardInput=null
-StandardOutput=null
-StandardError=null
-
-[Install]
-WantedBy=multi-user.target
-JUART_EOF
-sudo mkdir -p "$MNT/etc/systemd/system/multi-user.target.wants"
-sudo ln -sf /etc/systemd/system/journal-to-uart.service "$MNT/etc/systemd/system/multi-user.target.wants/journal-to-uart.service"
-
-# 5e. Build & install AIC8800D80 (SDIO for orangepi-4-pro, USB for others) Wi-Fi 6 + BT modules
-KMOD_DIR=$(find "$MNT/lib/modules" -maxdepth 1 -mindepth 1 -type d | head -n 1)
+# 5e. Rebuild initramfs so initrd includes hardened out-of-tree modules & clean plymouth state
+KMOD_DIR=$(find "$MNT/lib/modules" -maxdepth 1 -mindepth 1 -type d | head -n 1 || true)
 KVER_DIR=$(basename "${KMOD_DIR:-}")
-KDIR_SYM=$(find orangepi-build/kernel -maxdepth 2 -name Module.symvers 2>/dev/null | head -n 1 || true)
-if [ -n "$KVER_DIR" ] && [ -n "$KDIR_SYM" ] && { [ "${BOARD_DIR}" = "orangepi-4-pro" ] || [ "${BOARD_DIR}" = "bananapi-m8" ]; } && [ -d "drivers/extra/aic8800/driver/sdio" ]; then
-  KDIR_SRC=$(dirname "$KDIR_SYM")
-  AIC_TMP="/tmp/aic8800_sdio_build_${BOARD_DIR}"
-  rm -rf "$AIC_TMP"
-  cp -rf drivers/extra/aic8800/driver/sdio "$AIC_TMP"
-  make -C "$KDIR_SRC" M="$AIC_TMP" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- BSP_TOP=bsp/ \
-    CONFIG_AIC_WLAN_SUPPORT=m CONFIG_AIC8800_BTLPM_SUPPORT=m \
-    CONFIG_AIC8800_WLAN_SUPPORT=m CONFIG_PLATFORM_UBUNTU=y \
-    modules -j"$(nproc)"
-  sudo mkdir -p "$MNT/lib/modules/${KVER_DIR}/kernel/drivers/net/wireless/aic8800"
-  sudo install -p -m 644 "$AIC_TMP/aic8800_bsp/aic8800_bsp.ko" "$MNT/lib/modules/${KVER_DIR}/kernel/drivers/net/wireless/aic8800/"
-  sudo install -p -m 644 "$AIC_TMP/aic8800_fdrv/aic8800_fdrv.ko" "$MNT/lib/modules/${KVER_DIR}/kernel/drivers/net/wireless/aic8800/"
-  sudo install -p -m 644 "$AIC_TMP/aic8800_btlpm/aic8800_btlpm.ko" "$MNT/lib/modules/${KVER_DIR}/kernel/drivers/net/wireless/aic8800/"
-  sudo depmod -b "$MNT" "$KVER_DIR"
-  rm -rf "$AIC_TMP"
-elif [ -n "$KVER_DIR" ] && [ -n "$KDIR_SYM" ] && [ -d "drivers/extra/aic8800/driver/usb" ]; then
-  KDIR_SRC=$(dirname "$KDIR_SYM")
-  AIC_TMP="/tmp/aic8800_usb_build_${BOARD_DIR}"
-  rm -rf "$AIC_TMP"
-  cp -rf drivers/extra/aic8800/driver/usb "$AIC_TMP"
-  if [ -f "drivers/extra/aic8800/patches/0001-aic_btusb-free-dropped-skbs-and-stop-the-reader-spinning.patch" ]; then
-    PATCH_ABS="$(pwd)/drivers/extra/aic8800/patches/0001-aic_btusb-free-dropped-skbs-and-stop-the-reader-spinning.patch"
-    (cd "$AIC_TMP" && patch --batch -p5 < "$PATCH_ABS" 2>/dev/null || true)
+if [ -n "$KVER_DIR" ] && [ -x "$MNT/usr/sbin/update-initramfs" ]; then
+  if [ ! -e "$MNT/usr/bin/qemu-aarch64-static" ] && [ -x /usr/bin/qemu-aarch64-static ]; then
+    sudo cp -fL /usr/bin/qemu-aarch64-static "$MNT/usr/bin/qemu-aarch64-static"
+    QEMU_TMP="$MNT/usr/bin/qemu-aarch64-static"
   fi
-  make -C "$KDIR_SRC" M="$AIC_TMP" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
-    CONFIG_AIC_LOADFW_SUPPORT=m CONFIG_AIC8800_WLAN_SUPPORT=m \
-    CONFIG_AIC_BTUSB_SUPPORT=m CONFIG_PLATFORM_UBUNTU=y \
-    modules -j"$(nproc)"
-  sudo mkdir -p "$MNT/lib/modules/${KVER_DIR}/kernel/drivers/net/wireless/aic8800"
-  sudo install -p -m 644 "$AIC_TMP/aic_load_fw/aic_load_fw.ko" "$MNT/lib/modules/${KVER_DIR}/kernel/drivers/net/wireless/aic8800/"
-  sudo install -p -m 644 "$AIC_TMP/aic8800_fdrv/aic8800_fdrv.ko" "$MNT/lib/modules/${KVER_DIR}/kernel/drivers/net/wireless/aic8800/"
-  sudo install -p -m 644 "$AIC_TMP/aic_btusb/aic_btusb.ko" "$MNT/lib/modules/${KVER_DIR}/kernel/drivers/net/wireless/aic8800/"
-  sudo depmod -b "$MNT" "$KVER_DIR"
-  rm -rf "$AIC_TMP"
+  for sub in proc sys dev; do
+    mountpoint -q "$MNT/$sub" || sudo mount --bind "/$sub" "$MNT/$sub"
+  done
+  sudo chroot "$MNT" update-initramfs -u -k "$KVER_DIR"
+  for sub in dev sys proc; do
+    mountpoint -q "$MNT/$sub" && sudo umount -lf "$MNT/$sub" || true
+  done
+  if [ -n "$QEMU_TMP" ]; then
+    sudo rm -f "$QEMU_TMP"
+    QEMU_TMP=""
+  fi
+  if [ -f "$MNT/boot/initrd.img-${KVER_DIR}" ]; then
+    sudo mkimage -A arm64 -O linux -T ramdisk -C gzip -n uInitrd \
+      -d "$MNT/boot/initrd.img-${KVER_DIR}" "$MNT/boot/uInitrd-${KVER_DIR}" >/dev/null
+    sudo ln -sf "uInitrd-${KVER_DIR}" "$MNT/boot/uInitrd"
+  fi
 fi
 
-# 5f. Build & install sunxi_reboot_fix.ko (A733 hardware watchdog restart handler)
-if [ -n "${KVER_DIR:-}" ] && [ -n "${KDIR_SYM:-}" ] && [ -d "drivers/extra/reboot-fix" ]; then
-  KDIR_SRC=$(dirname "$KDIR_SYM")
-  RF_TMP="/tmp/sunxi_reboot_fix_build_${BOARD_DIR}"
-  rm -rf "$RF_TMP"
-  cp -rf drivers/extra/reboot-fix "$RF_TMP"
-  make -C "$KDIR_SRC" M="$RF_TMP" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- modules -j"$(nproc)"
-  sudo mkdir -p "$MNT/lib/modules/${KVER_DIR}/kernel/drivers/watchdog"
-  sudo install -p -m 644 "$RF_TMP/sunxi_reboot_fix.ko" "$MNT/lib/modules/${KVER_DIR}/kernel/drivers/watchdog/sunxi_reboot_fix.ko"
-  sudo depmod -b "$MNT" "$KVER_DIR"
-  sudo mkdir -p "$MNT/etc/modules-load.d"
-  echo "sunxi_reboot_fix" | sudo tee "$MNT/etc/modules-load.d/sunxi_reboot_fix.conf" >/dev/null
-  if [ -f "$MNT/etc/modules" ] && ! grep -qx "sunxi_reboot_fix" "$MNT/etc/modules"; then
-    echo "sunxi_reboot_fix" | sudo tee -a "$MNT/etc/modules" >/dev/null
-  fi
-  rm -rf "$RF_TMP"
-fi
-
-# 5f-bis. Install a733-config (GPU driver switcher & extlinux.conf loglevel tool)
+# 5f-bis. Install a733-config
 if [ -f "overlay/usr/local/bin/a733-config" ]; then
   sudo mkdir -p "$MNT/usr/local/bin"
   sudo cp -f "overlay/usr/local/bin/a733-config" "$MNT/usr/local/bin/a733-config"

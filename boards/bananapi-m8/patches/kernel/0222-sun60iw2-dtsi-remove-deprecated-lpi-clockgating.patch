@@ -1,0 +1,27 @@
+diff --git a/arch/arm64/boot/dts/allwinner/sun60iw2p1.dtsi b/arch/arm64/boot/dts/allwinner/sun60iw2p1.dtsi
+--- a/arch/arm64/boot/dts/allwinner/sun60iw2p1.dtsi
++++ b/arch/arm64/boot/dts/allwinner/sun60iw2p1.dtsi
+@@ -3293,7 +3293,6 @@
+ 		};
+ 
+ 		gmac_stmmac_axi_setup: stmmac-axi-config {
+-			snps,lpi_en;
+ 			snps,wr_osr_lmt = <0xf>;
+ 			snps,rd_osr_lmt = <0xf>;
+ 			snps,blen = <256 128 64 32 16 8 4>;
+@@ -3327,7 +3326,6 @@
+ 
+ 			//aw,rgmii-clk-ext;
+ 			snps,fixed-burst;
+-			snps,en-tx-lpi-clockgating;
+ 			snps,axi-config = <&gmac_stmmac_axi_setup>;
+ 			snps,mtl-rx-config = <&gmac_mtl_rx_setup>;
+ 			snps,mtl-tx-config = <&gmac_mtl_tx_setup>;
+@@ -3366,7 +3364,6 @@
+ 
+ 			aw,rgmii-clk-ext;
+ 			snps,fixed-burst;
+-			snps,en-tx-lpi-clockgating;
+ 			snps,axi-config = <&gmac_stmmac_axi_setup>;
+ 			snps,mtl-rx-config = <&gmac_mtl_rx_setup>;
+ 			snps,mtl-tx-config = <&gmac_mtl_tx_setup>;

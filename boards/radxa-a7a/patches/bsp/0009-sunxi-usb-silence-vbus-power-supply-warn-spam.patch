@@ -1,0 +1,19 @@
+--- a/bsp/drivers/usb/sunxi_usb/manager/usb_hw_scan.c
++++ b/bsp/drivers/usb/sunxi_usb/manager/usb_hw_scan.c
+@@ -250,9 +250,13 @@
+ 								"det_vbus_supply");
+ 
+ 					if (!psy || IS_ERR(psy)) {
+-						DMSG_INFO("%s()%d WARN: "
+-								"get power supply failed\n",
+-								__func__, __LINE__);
++						static bool warned;
++						if (!warned) {
++							warned = true;
++							DMSG_INFO("%s()%d WARN: "
++									"get power supply failed\n",
++									__func__, __LINE__);
++						}
+ 					} else {
+ 						goto get_property;
+ 					}

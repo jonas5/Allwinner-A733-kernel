@@ -1,0 +1,548 @@
+diff --git a/drivers/i2c/busses/i2c-mv64xxx.c b/drivers/i2c/busses/i2c-mv64xxx.c
+index 1acba628e..952884176 100644
+--- a/drivers/i2c/busses/i2c-mv64xxx.c
++++ b/drivers/i2c/busses/i2c-mv64xxx.c
+@@ -26,6 +26,7 @@
+ #include <linux/clk.h>
+ #include <linux/err.h>
+ #include <linux/delay.h>
++#include <linux/iopoll.h>
+ 
+ #define MV64XXX_I2C_BAUD_DIV_N(val)			(val & 0x7)
+ #define MV64XXX_I2C_BAUD_DIV_M(val)			((val & 0xf) << 3)
+@@ -37,6 +38,15 @@
+ #define	MV64XXX_I2C_REG_CONTROL_TWSIEN			BIT(6)
+ #define	MV64XXX_I2C_REG_CONTROL_INTEN			BIT(7)
+ 
++/* Allwinner TWI Line Control Register (LCR) & bus recovery */
++#define SUNXI_TWI_LCR				0x20
++#define SUNXI_TWI_LCR_SCL_STATE			BIT(5)
++#define SUNXI_TWI_LCR_SDA_STATE			BIT(4)
++#define SUNXI_TWI_LCR_SCL_CTL			BIT(3)
++#define SUNXI_TWI_LCR_SCL_CTL_EN		BIT(2)
++#define SUNXI_TWI_LCR_SDA_CTL			BIT(1)
++#define SUNXI_TWI_LCR_SDA_CTL_EN		BIT(0)
++
+ /* Ctlr status values */
+ #define	MV64XXX_I2C_STATUS_BUS_ERR			0x00
+ #define	MV64XXX_I2C_STATUS_MAST_START			0x08
+@@ -178,6 +188,9 @@ mv64xxx_i2c_prepare_for_io(struct mv64xxx_i2c_data *drv_data,
+ 	drv_data->cntl_bits = MV64XXX_I2C_REG_CONTROL_ACK |
+ 			      MV64XXX_I2C_REG_CONTROL_TWSIEN;
+ 
++	if (drv_data->irq_clear_inverted)
++		drv_data->cntl_bits |= BIT(0); /* Allwinner CLK_COUNT_MODE: sample SCL level */
++
+ 	if (!drv_data->atomic)
+ 		drv_data->cntl_bits |= MV64XXX_I2C_REG_CONTROL_INTEN;
+ 
+@@ -199,6 +212,31 @@ mv64xxx_i2c_prepare_for_io(struct mv64xxx_i2c_data *drv_data,
+  */
+ 
+ /* Reset hardware and initialize FSM */
++static void sunxi_mv64xxx_send_stop(struct mv64xxx_i2c_data *drv_data)
++{
++	u32 val;
++
++	/* 1. Trigger STOP bit (M_STP=1, INT_FLAG=0) */
++	val = readl(drv_data->reg_base + drv_data->reg_offsets.control);
++	val |= MV64XXX_I2C_REG_CONTROL_STOP;
++	val &= ~MV64XXX_I2C_REG_CONTROL_IFLG;
++	writel(val, drv_data->reg_base + drv_data->reg_offsets.control);
++
++	/* 2. Clear interrupt flag (INT_FLAG=1, M_STA=0, M_STP=0) to trigger STOP transition */
++	val = readl(drv_data->reg_base + drv_data->reg_offsets.control);
++	val |= MV64XXX_I2C_REG_CONTROL_IFLG;
++	val &= ~(MV64XXX_I2C_REG_CONTROL_START | MV64XXX_I2C_REG_CONTROL_STOP);
++	writel(val, drv_data->reg_base + drv_data->reg_offsets.control);
++
++	/* 3. Wait up to 2ms for TWI_STAT to reach 0xF8 (IDLE) */
++	readl_poll_timeout_atomic(drv_data->reg_base + drv_data->reg_offsets.status,
++				  val, (val == MV64XXX_I2C_STATUS_NO_STATUS), 10, 2000);
++
++	/* 4. Keep controller active with BUS_EN and CLK_COUNT_MODE enabled, IRQ disabled while idle */
++	writel(MV64XXX_I2C_REG_CONTROL_TWSIEN | BIT(0),
++	       drv_data->reg_base + drv_data->reg_offsets.control);
++}
++
+ static void
+ mv64xxx_i2c_hw_init(struct mv64xxx_i2c_data *drv_data)
+ {
+@@ -211,13 +249,26 @@ mv64xxx_i2c_hw_init(struct mv64xxx_i2c_data *drv_data)
+ 			MV64XXX_I2C_REG_BRIDGE_INTR_MASK);
+ 	}
+ 
+-	writel(0, drv_data->reg_base + drv_data->reg_offsets.soft_reset);
++	if (drv_data->irq_clear_inverted) {
++		u32 val;
++		writel(1, drv_data->reg_base + drv_data->reg_offsets.soft_reset);
++		readl_poll_timeout_atomic(drv_data->reg_base + drv_data->reg_offsets.soft_reset,
++					  val, !(val & 1), 5, 2000);
++	} else {
++		writel(0, drv_data->reg_base + drv_data->reg_offsets.soft_reset);
++	}
+ 	writel(MV64XXX_I2C_BAUD_DIV_M(drv_data->freq_m) | MV64XXX_I2C_BAUD_DIV_N(drv_data->freq_n),
+ 		drv_data->reg_base + drv_data->reg_offsets.clock);
+ 	writel(0, drv_data->reg_base + drv_data->reg_offsets.addr);
+ 	writel(0, drv_data->reg_base + drv_data->reg_offsets.ext_addr);
+-	writel(MV64XXX_I2C_REG_CONTROL_TWSIEN | MV64XXX_I2C_REG_CONTROL_STOP,
+-		drv_data->reg_base + drv_data->reg_offsets.control);
++	if (drv_data->irq_clear_inverted) {
++		writel(0, drv_data->reg_base + 0x1c); /* Clear TWI_EFR */
++		writel(MV64XXX_I2C_REG_CONTROL_TWSIEN | BIT(0),
++		       drv_data->reg_base + drv_data->reg_offsets.control);
++	} else {
++		writel(MV64XXX_I2C_REG_CONTROL_TWSIEN | MV64XXX_I2C_REG_CONTROL_STOP,
++			drv_data->reg_base + drv_data->reg_offsets.control);
++	}
+ 
+ 	if (drv_data->errata_delay)
+ 		udelay(5);
+@@ -332,6 +383,8 @@ mv64xxx_i2c_fsm(struct mv64xxx_i2c_data *drv_data, u32 status)
+ 		i2c_recover_bus(&drv_data->adapter);
+ 		drv_data->rc = -EAGAIN;
+ 	}
++
++
+ }
+ 
+ static void mv64xxx_i2c_send_start(struct mv64xxx_i2c_data *drv_data)
+@@ -342,9 +395,84 @@ static void mv64xxx_i2c_send_start(struct mv64xxx_i2c_data *drv_data)
+ 	drv_data->aborting = 0;
+ 	drv_data->rc = 0;
+ 
++	if (drv_data->irq_clear_inverted) {
++		/*
++		 * Allwinner TWI bus barrier:
++		 * Wait up to 2ms for both SCL and SDA to be high before starting.
++		 */
++		int i;
++		for (i = 0; i < 2000; i++) {
++			u32 lcr = readl(drv_data->reg_base + SUNXI_TWI_LCR);
++			if ((lcr & (SUNXI_TWI_LCR_SCL_STATE | SUNXI_TWI_LCR_SDA_STATE)) ==
++			    (SUNXI_TWI_LCR_SCL_STATE | SUNXI_TWI_LCR_SDA_STATE))
++				break;
++			udelay(1);
++		}
++
++		if (i >= 2000) {
++			pr_warn_ratelimited("i2c-%d: bus busy before start (LCR=0x%02x), running recovery\n",
++					    drv_data->adapter.nr,
++					    readl(drv_data->reg_base + SUNXI_TWI_LCR) & 0x3f);
++			i2c_recover_bus(&drv_data->adapter);
++			mv64xxx_i2c_hw_init(drv_data);
++		}
++
++		/*
++		 * Vendor sunxi_twi start sequence:
++		 * 1. Clear any stale interrupt flag
++		 */
++		u32 val = readl(drv_data->reg_base + drv_data->reg_offsets.control);
++		val |= MV64XXX_I2C_REG_CONTROL_IFLG;
++		val &= ~(MV64XXX_I2C_REG_CONTROL_START | MV64XXX_I2C_REG_CONTROL_STOP);
++		writel(val, drv_data->reg_base + drv_data->reg_offsets.control);
++
++		/*
++		 * 2. Enable interrupt and bus (matching sunxi_twi_engine_enable_irq)
++		 */
++		val = readl(drv_data->reg_base + drv_data->reg_offsets.control);
++		val |= MV64XXX_I2C_REG_CONTROL_TWSIEN | BIT(0);
++		if (!drv_data->atomic)
++			val |= MV64XXX_I2C_REG_CONTROL_INTEN;
++		val &= ~(MV64XXX_I2C_REG_CONTROL_IFLG | MV64XXX_I2C_REG_CONTROL_START | MV64XXX_I2C_REG_CONTROL_STOP);
++		writel(val, drv_data->reg_base + drv_data->reg_offsets.control);
++		drv_data->cntl_bits = val;
++
++		/*
++		 * 3. Prepare message addressing
++		 */
++		mv64xxx_i2c_prepare_for_io(drv_data, drv_data->msgs);
++
++		/*
++		 * 4. Trigger START (matching sunxi_twi_engine_set_start)
++		 */
++		val = readl(drv_data->reg_base + drv_data->reg_offsets.control);
++		val |= MV64XXX_I2C_REG_CONTROL_START;
++		val &= ~MV64XXX_I2C_REG_CONTROL_IFLG;
++		writel(val, drv_data->reg_base + drv_data->reg_offsets.control);
++	} else {
++		mv64xxx_i2c_prepare_for_io(drv_data, drv_data->msgs);
++		writel(drv_data->cntl_bits | MV64XXX_I2C_REG_CONTROL_START,
++		       drv_data->reg_base + drv_data->reg_offsets.control);
++	}
++}
++
++static void mv64xxx_i2c_send_restart(struct mv64xxx_i2c_data *drv_data)
++{
++	u32 val;
++
++	drv_data->msg = drv_data->msgs;
++	drv_data->byte_posn = 0;
++	drv_data->bytes_left = drv_data->msg->len;
++	drv_data->aborting = 0;
++	drv_data->rc = 0;
++
+ 	mv64xxx_i2c_prepare_for_io(drv_data, drv_data->msgs);
+-	writel(drv_data->cntl_bits | MV64XXX_I2C_REG_CONTROL_START,
+-	       drv_data->reg_base + drv_data->reg_offsets.control);
++
++	val = drv_data->cntl_bits | MV64XXX_I2C_REG_CONTROL_START;
++	if (drv_data->irq_clear_inverted)
++		val |= MV64XXX_I2C_REG_CONTROL_IFLG;
++
++	writel(val, drv_data->reg_base + drv_data->reg_offsets.control);
+ }
+ 
+ static void
+@@ -357,7 +485,7 @@ mv64xxx_i2c_do_action(struct mv64xxx_i2c_data *drv_data)
+ 
+ 		drv_data->msgs++;
+ 		drv_data->num_msgs--;
+-		mv64xxx_i2c_send_start(drv_data);
++		mv64xxx_i2c_send_restart(drv_data);
+ 
+ 		if (drv_data->errata_delay)
+ 			udelay(5);
+@@ -408,8 +536,12 @@ mv64xxx_i2c_do_action(struct mv64xxx_i2c_data *drv_data)
+ 			readl(drv_data->reg_base + drv_data->reg_offsets.data);
+ 		if (!drv_data->atomic)
+ 			drv_data->cntl_bits &= ~MV64XXX_I2C_REG_CONTROL_INTEN;
+-		writel(drv_data->cntl_bits | MV64XXX_I2C_REG_CONTROL_STOP,
+-			drv_data->reg_base + drv_data->reg_offsets.control);
++		if (drv_data->irq_clear_inverted) {
++			sunxi_mv64xxx_send_stop(drv_data);
++		} else {
++			writel(drv_data->cntl_bits | MV64XXX_I2C_REG_CONTROL_STOP,
++			       drv_data->reg_base + drv_data->reg_offsets.control);
++		}
+ 		drv_data->block = 0;
+ 		if (drv_data->errata_delay)
+ 			udelay(5);
+@@ -427,8 +559,12 @@ mv64xxx_i2c_do_action(struct mv64xxx_i2c_data *drv_data)
+ 	case MV64XXX_I2C_ACTION_SEND_STOP:
+ 		if (!drv_data->atomic)
+ 			drv_data->cntl_bits &= ~MV64XXX_I2C_REG_CONTROL_INTEN;
+-		writel(drv_data->cntl_bits | MV64XXX_I2C_REG_CONTROL_STOP,
+-			drv_data->reg_base + drv_data->reg_offsets.control);
++		if (drv_data->irq_clear_inverted) {
++			sunxi_mv64xxx_send_stop(drv_data);
++		} else {
++			writel(drv_data->cntl_bits | MV64XXX_I2C_REG_CONTROL_STOP,
++			       drv_data->reg_base + drv_data->reg_offsets.control);
++		}
+ 		drv_data->block = 0;
+ 		wake_up(&drv_data->waitq);
+ 		break;
+@@ -503,10 +639,11 @@ static irqreturn_t
+ mv64xxx_i2c_intr(int irq, void *dev_id)
+ {
+ 	struct mv64xxx_i2c_data	*drv_data = dev_id;
++	unsigned long	flags;
+ 	u32		status;
+ 	irqreturn_t	rc = IRQ_NONE;
+ 
+-	spin_lock(&drv_data->lock);
++	spin_lock_irqsave(&drv_data->lock, flags);
+ 
+ 	if (drv_data->offload_enabled)
+ 		rc = mv64xxx_i2c_intr_offload(drv_data);
+@@ -528,13 +665,16 @@ mv64xxx_i2c_intr(int irq, void *dev_id)
+ 		mv64xxx_i2c_fsm(drv_data, status);
+ 		mv64xxx_i2c_do_action(drv_data);
+ 
+-		if (drv_data->irq_clear_inverted)
++		if (drv_data->irq_clear_inverted &&
++		    drv_data->action != MV64XXX_I2C_ACTION_SEND_RESTART &&
++		    drv_data->action != MV64XXX_I2C_ACTION_SEND_STOP &&
++		    drv_data->action != MV64XXX_I2C_ACTION_RCV_DATA_STOP)
+ 			writel(drv_data->cntl_bits | MV64XXX_I2C_REG_CONTROL_IFLG,
+ 			       drv_data->reg_base + drv_data->reg_offsets.control);
+ 
+ 		rc = IRQ_HANDLED;
+ 	}
+-	spin_unlock(&drv_data->lock);
++	spin_unlock_irqrestore(&drv_data->lock, flags);
+ 
+ 	return rc;
+ }
+@@ -549,20 +689,90 @@ mv64xxx_i2c_intr(int irq, void *dev_id)
+ static void
+ mv64xxx_i2c_wait_for_completion(struct mv64xxx_i2c_data *drv_data)
+ {
+-	long		time_left;
++	unsigned long	timeout_jiffies = jiffies + drv_data->adapter.timeout;
++	long		time_left = 1;
+ 	unsigned long	flags;
+ 	char		abort = 0;
+ 
+-	time_left = wait_event_timeout(drv_data->waitq,
+-		!drv_data->block, drv_data->adapter.timeout);
++	if (drv_data->irq_clear_inverted) {
++		int poll_us;
++
++		/*
++		 * Fast path: poll hardware for up to 2ms.
++		 * At standard 100kHz I2C (90us/byte), short 1-4 byte transfers
++		 * complete in 100-360us without incurring scheduler sleep latencies.
++		 */
++		for (poll_us = 0; poll_us < 2000; poll_us += 5) {
++			if (!READ_ONCE(drv_data->block))
++				break;
++			if (readl(drv_data->reg_base + drv_data->reg_offsets.control) &
++			    MV64XXX_I2C_REG_CONTROL_IFLG) {
++				mv64xxx_i2c_intr(drv_data->irq, drv_data);
++				if (!READ_ONCE(drv_data->block))
++					break;
++			}
++			udelay(5);
++		}
++
++		while (drv_data->block) {
++			/* Wait briefly for interrupt, or poll */
++			time_left = wait_event_timeout(drv_data->waitq,
++						       !drv_data->block,
++						       max(1UL, msecs_to_jiffies(1)));
++			if (!drv_data->block) {
++				time_left = 1;
++				break;
++			}
++
++			/*
++			 * If interrupt was delayed or missed by GIC, drive
++			 * state machine directly via polling until transaction finishes.
++			 */
++			while (readl(drv_data->reg_base + drv_data->reg_offsets.control) &
++			       MV64XXX_I2C_REG_CONTROL_IFLG) {
++				mv64xxx_i2c_intr(drv_data->irq, drv_data);
++				if (!drv_data->block) {
++					time_left = 1;
++					break;
++				}
++
++				/* Allow hardware time to transmit next byte (~90us at 100kHz) */
++				int k;
++				for (k = 0; k < 50; k++) {
++					if (readl(drv_data->reg_base + drv_data->reg_offsets.control) &
++					    MV64XXX_I2C_REG_CONTROL_IFLG)
++						break;
++					udelay(5);
++				}
++			}
++
++			if (!drv_data->block) {
++				time_left = 1;
++				break;
++			}
++
++			if (time_after(jiffies, timeout_jiffies)) {
++				time_left = 0;
++				abort = 1;
++				break;
++			}
++		}
++	} else {
++		time_left = wait_event_timeout(drv_data->waitq,
++			!drv_data->block, drv_data->adapter.timeout);
++		if (!time_left) { /* Timed out */
++			drv_data->rc = -ETIMEDOUT;
++			abort = 1;
++		} else if (time_left < 0) { /* Interrupted/Error */
++			drv_data->rc = time_left; /* errno value */
++			abort = 1;
++		}
++	}
+ 
+ 	spin_lock_irqsave(&drv_data->lock, flags);
+-	if (!time_left) { /* Timed out */
+-		drv_data->rc = -ETIMEDOUT;
+-		abort = 1;
+-	} else if (time_left < 0) { /* Interrupted/Error */
+-		drv_data->rc = time_left; /* errno value */
+-		abort = 1;
++	if (abort) {
++		if (drv_data->rc == 0)
++			drv_data->rc = -ETIMEDOUT;
+ 	}
+ 
+ 	if (abort && drv_data->block) {
+@@ -573,16 +783,24 @@ mv64xxx_i2c_wait_for_completion(struct mv64xxx_i2c_data *drv_data)
+ 			!drv_data->block, drv_data->adapter.timeout);
+ 
+ 		if ((time_left <= 0) && drv_data->block) {
++			u32 lcr = 0, stat = 0;
++			if (drv_data->irq_clear_inverted) {
++				lcr = readl(drv_data->reg_base + SUNXI_TWI_LCR);
++				stat = readl(drv_data->reg_base + drv_data->reg_offsets.status);
++			}
+ 			drv_data->state = MV64XXX_I2C_STATE_IDLE;
+ 			dev_err(&drv_data->adapter.dev,
+-				"mv64xxx: I2C bus locked, block: %d, "
+-				"time_left: %d\n", drv_data->block,
+-				(int)time_left);
+-			mv64xxx_i2c_hw_init(drv_data);
++				"mv64xxx: I2C bus locked, block: %d, time_left: %d, LCR: 0x%02x, STAT: 0x%02x\n",
++				drv_data->block, (int)time_left, lcr & 0x3f, stat);
++			drv_data->block = 0;
+ 			i2c_recover_bus(&drv_data->adapter);
++			mv64xxx_i2c_hw_init(drv_data);
+ 		}
+-	} else
++	} else {
+ 		spin_unlock_irqrestore(&drv_data->lock, flags);
++	}
++
++
+ }
+ 
+ static void mv64xxx_i2c_wait_polling(struct mv64xxx_i2c_data *drv_data)
+@@ -606,6 +824,8 @@ mv64xxx_i2c_execute_msg(struct mv64xxx_i2c_data *drv_data, struct i2c_msg *msg,
+ 
+ 	drv_data->state = MV64XXX_I2C_STATE_WAITING_FOR_START_COND;
+ 
++
++
+ 	drv_data->send_stop = is_last;
+ 	drv_data->block = 1;
+ 	mv64xxx_i2c_send_start(drv_data);
+@@ -747,7 +967,7 @@ mv64xxx_i2c_xfer_core(struct i2c_adapter *adap, struct i2c_msg msgs[], int num)
+ 	struct mv64xxx_i2c_data *drv_data = i2c_get_adapdata(adap);
+ 	int rc, ret = num;
+ 
+-	rc = pm_runtime_resume_and_get(&adap->dev);
++	rc = pm_runtime_resume_and_get(adap->dev.parent);
+ 	if (rc)
+ 		return rc;
+ 
+@@ -766,7 +986,8 @@ mv64xxx_i2c_xfer_core(struct i2c_adapter *adap, struct i2c_msg msgs[], int num)
+ 	drv_data->num_msgs = 0;
+ 	drv_data->msgs = NULL;
+ 
+-	pm_runtime_put_autosuspend(&adap->dev);
++	pm_runtime_mark_last_busy(adap->dev.parent);
++	pm_runtime_put_autosuspend(adap->dev.parent);
+ 
+ 	return ret;
+ }
+@@ -928,11 +1149,88 @@ mv64xxx_of_config(struct mv64xxx_i2c_data *drv_data,
+ }
+ #endif /* CONFIG_OF */
+ 
++static int sunxi_mv64xxx_get_scl(struct i2c_adapter *adap)
++{
++	struct mv64xxx_i2c_data *drv_data = i2c_get_adapdata(adap);
++	return !!(readl(drv_data->reg_base + SUNXI_TWI_LCR) & SUNXI_TWI_LCR_SCL_STATE);
++}
++
++static void sunxi_mv64xxx_set_scl(struct i2c_adapter *adap, int val)
++{
++	struct mv64xxx_i2c_data *drv_data = i2c_get_adapdata(adap);
++	u32 reg;
++
++	/* Enable SCL control */
++	reg = readl(drv_data->reg_base + SUNXI_TWI_LCR);
++	reg |= SUNXI_TWI_LCR_SCL_CTL_EN;
++	writel(reg, drv_data->reg_base + SUNXI_TWI_LCR);
++
++	/* Set SCL level */
++	reg = readl(drv_data->reg_base + SUNXI_TWI_LCR);
++	if (val)
++		reg |= SUNXI_TWI_LCR_SCL_CTL;
++	else
++		reg &= ~SUNXI_TWI_LCR_SCL_CTL;
++	writel(reg, drv_data->reg_base + SUNXI_TWI_LCR);
++
++	/* Immediately release manual control so pin is open-drain pull-up */
++	reg = readl(drv_data->reg_base + SUNXI_TWI_LCR);
++	reg &= ~SUNXI_TWI_LCR_SCL_CTL_EN;
++	writel(reg, drv_data->reg_base + SUNXI_TWI_LCR);
++}
++
++static int sunxi_mv64xxx_get_sda(struct i2c_adapter *adap)
++{
++	struct mv64xxx_i2c_data *drv_data = i2c_get_adapdata(adap);
++	return !!(readl(drv_data->reg_base + SUNXI_TWI_LCR) & SUNXI_TWI_LCR_SDA_STATE);
++}
++
++static void sunxi_mv64xxx_set_sda(struct i2c_adapter *adap, int val)
++{
++	struct mv64xxx_i2c_data *drv_data = i2c_get_adapdata(adap);
++	u32 reg;
++
++	/* Enable SDA control */
++	reg = readl(drv_data->reg_base + SUNXI_TWI_LCR);
++	reg |= SUNXI_TWI_LCR_SDA_CTL_EN;
++	writel(reg, drv_data->reg_base + SUNXI_TWI_LCR);
++
++	/* Set SDA level */
++	reg = readl(drv_data->reg_base + SUNXI_TWI_LCR);
++	if (val)
++		reg |= SUNXI_TWI_LCR_SDA_CTL;
++	else
++		reg &= ~SUNXI_TWI_LCR_SDA_CTL;
++	writel(reg, drv_data->reg_base + SUNXI_TWI_LCR);
++
++	/* Immediately release manual control so pin is open-drain pull-up */
++	reg = readl(drv_data->reg_base + SUNXI_TWI_LCR);
++	reg &= ~SUNXI_TWI_LCR_SDA_CTL_EN;
++	writel(reg, drv_data->reg_base + SUNXI_TWI_LCR);
++}
++
++static int sunxi_mv64xxx_get_bus_free(struct i2c_adapter *adap)
++{
++	return (sunxi_mv64xxx_get_scl(adap) && sunxi_mv64xxx_get_sda(adap));
++}
++
+ static int mv64xxx_i2c_init_recovery_info(struct mv64xxx_i2c_data *drv_data,
+ 					  struct device *dev)
+ {
+ 	struct i2c_bus_recovery_info *rinfo = &drv_data->rinfo;
+ 
++	if (drv_data->irq_clear_inverted) {
++		rinfo->get_scl = sunxi_mv64xxx_get_scl;
++		rinfo->set_scl = sunxi_mv64xxx_set_scl;
++		rinfo->get_sda = sunxi_mv64xxx_get_sda;
++		rinfo->set_sda = sunxi_mv64xxx_set_sda;
++		rinfo->get_bus_free = sunxi_mv64xxx_get_bus_free;
++		rinfo->recover_bus = i2c_generic_scl_recovery;
++		drv_data->adapter.bus_recovery_info = rinfo;
++		dev_info(dev, "using Allwinner TWI_LCR hardware bitbang bus recovery\n");
++		return 0;
++	}
++
+ 	rinfo->pinctrl = devm_pinctrl_get(dev);
+ 	if (IS_ERR(rinfo->pinctrl)) {
+ 		if (PTR_ERR(rinfo->pinctrl) == -EPROBE_DEFER)
+@@ -950,12 +1248,6 @@ static int mv64xxx_i2c_init_recovery_info(struct mv64xxx_i2c_data *drv_data,
+ static int
+ mv64xxx_i2c_runtime_suspend(struct device *dev)
+ {
+-	struct mv64xxx_i2c_data *drv_data = dev_get_drvdata(dev);
+-
+-	reset_control_assert(drv_data->rstc);
+-	clk_disable_unprepare(drv_data->reg_clk);
+-	clk_disable_unprepare(drv_data->clk);
+-
+ 	return 0;
+ }
+ 
+@@ -1042,14 +1334,15 @@ mv64xxx_i2c_probe(struct platform_device *pd)
+ 	platform_set_drvdata(pd, drv_data);
+ 	i2c_set_adapdata(&drv_data->adapter, drv_data);
+ 
++	rc = mv64xxx_i2c_runtime_resume(&pd->dev);
++	if (rc)
++		return rc;
++
++	pm_runtime_set_active(&pd->dev);
+ 	pm_runtime_set_autosuspend_delay(&pd->dev, MSEC_PER_SEC);
+ 	pm_runtime_use_autosuspend(&pd->dev);
+ 	pm_runtime_enable(&pd->dev);
+-	if (!pm_runtime_enabled(&pd->dev)) {
+-		rc = mv64xxx_i2c_runtime_resume(&pd->dev);
+-		if (rc)
+-			goto exit_disable_pm;
+-	}
++	pm_runtime_forbid(&pd->dev);
+ 
+ 	rc = request_irq(drv_data->irq, mv64xxx_i2c_intr, 0,
+ 			 MV64XXX_I2C_CTLR_NAME, drv_data);
