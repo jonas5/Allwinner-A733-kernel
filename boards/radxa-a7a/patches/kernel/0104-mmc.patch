@@ -218,7 +218,7 @@ index 8dbcff53a..77c508277 100644
  	host->reset = devm_reset_control_get_optional_exclusive(&pdev->dev,
  								"ahb");
  	if (PTR_ERR(host->reset) == -EPROBE_DEFER)
-@@ -1384,13 +1486,16 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
+@@ -1388,15 +1490,18 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
  	if (ret)
  		return ret;
  
@@ -227,9 +227,11 @@ index 8dbcff53a..77c508277 100644
 +	pdev->dev.dma_mask = &pdev->dev.coherent_dma_mask;
 +	host->sg_cpu = dma_alloc_coherent(&pdev->dev, PAGE_SIZE * 2,
  					  &host->sg_dma, GFP_KERNEL);
- 	if (!host->sg_cpu)
- 		return dev_err_probe(&pdev->dev, -ENOMEM,
- 				     "Failed to allocate DMA descriptor mem\n");
+ 	if (!host->sg_cpu) {
+ 		ret = dev_err_probe(&pdev->dev, -ENOMEM,
+ 				    "Failed to allocate DMA descriptor mem\n");
+ 		goto error_disable_mmc;
+ 	}
  
  	if (host->cfg->ccu_has_timings_switch) {
 +#ifdef CONFIG_SUNXI_CCU
@@ -272,14 +274,15 @@ index 8dbcff53a..77c508277 100644
  
  	ret = mmc_add_host(mmc);
  	if (ret)
-@@ -1477,7 +1581,7 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
- 	return 0;
- 
+@@ -1486,8 +1592,8 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
+ error_disable_rpm:
+ 	pm_runtime_disable(&pdev->dev);
  error_free_dma:
 -	dma_free_coherent(&pdev->dev, PAGE_SIZE, host->sg_cpu, host->sg_dma);
 +	dma_free_coherent(&pdev->dev, PAGE_SIZE * 2, host->sg_cpu, host->sg_dma);
- 	return ret;
- }
+ error_disable_mmc:
+ 	disable_irq(host->irq);
+ 	sunxi_mmc_disable(host);
  
 @@ -1492,7 +1596,7 @@ static void sunxi_mmc_remove(struct platform_device *pdev)
  		disable_irq(host->irq);
