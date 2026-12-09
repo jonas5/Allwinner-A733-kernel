@@ -49,7 +49,7 @@ diff --git a/external/config/sources/families/sun60iw2.conf b/external/config/so
 index 8a88ba9..b1d4262 100644
 --- a/external/config/sources/families/sun60iw2.conf
 +++ b/external/config/sources/families/sun60iw2.conf
-@@ -52,8 +52,82 @@ case $BRANCH in
+@@ -52,8 +52,84 @@ case $BRANCH in
  			LINUXCONFIG="linux-sun60iw2-current-a733"
  		fi
  	;;
@@ -60,6 +60,8 @@ index 8a88ba9..b1d4262 100644
 +		# config time (see custom_kernel_config below).
 +		if [[ $GITEE_SERVER == yes ]]; then
 +			KERNELSOURCE="https://gitee.com/mirrors/linux.git"
++		elif [[ $MAINLINE_MIRROR == google ]]; then
++			KERNELSOURCE="https://kernel.googlesource.com/pub/scm/linux/kernel/git/stable/linux-stable.git"
 +		else
 +			KERNELSOURCE="https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git"
 +		fi
