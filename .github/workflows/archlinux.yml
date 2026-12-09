@@ -137,9 +137,9 @@ jobs:
           rm -rf "$ARCH_UBOOT_TMP"
           mkdir -p "$ARCH_UBOOT_TMP"
           cd orangepi-build
-          sudo ./build.sh BOARD=orangepi4pro BRANCH=next BUILD_OPT=u-boot EXIT_PATCHING_ERROR=yes
+          sudo ./build.sh BOARD=orangepi4pro BRANCH=next BUILD_OPT=u-boot EXIT_PATCHING_ERROR=yes DOWNLOAD_MIRROR=official REGIONAL_MIRROR=none GITHUB_MIRROR=github MAINLINE_MIRROR=google
           cp -f output/debs/u-boot/linux-u-boot-next-*.deb "$ARCH_UBOOT_TMP/"
-          sudo ./build.sh BOARD=orangepi4pro BRANCH=next BUILD_OPT=kernel EXIT_PATCHING_ERROR=yes
+          sudo ./build.sh BOARD=orangepi4pro BRANCH=next BUILD_OPT=kernel EXIT_PATCHING_ERROR=yes DOWNLOAD_MIRROR=official REGIONAL_MIRROR=none GITHUB_MIRROR=github MAINLINE_MIRROR=google
           sudo mkdir -p output/debs/u-boot
           sudo cp -f "$ARCH_UBOOT_TMP"/linux-u-boot-next-*.deb output/debs/u-boot/
           rm -rf "$ARCH_UBOOT_TMP"

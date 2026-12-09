@@ -101,6 +101,10 @@ jobs:
             BOARD=orangepi4pro \
             BRANCH=next \
             EXIT_PATCHING_ERROR=yes \
+            DOWNLOAD_MIRROR=official \
+            REGIONAL_MIRROR=none \
+            GITHUB_MIRROR=github \
+            MAINLINE_MIRROR=google \
             BUILD_OPT=image \
             RELEASE=${{ inputs.release || 'trixie' }} \
             BUILD_MINIMAL=${BUILD_MINIMAL} \
