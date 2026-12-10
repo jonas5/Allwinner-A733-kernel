@@ -85,7 +85,7 @@
  static struct regulator_ops axp20x_ops = {
  	.set_voltage_sel	= regulator_set_voltage_sel_regmap,
  	.get_voltage_sel	= regulator_get_voltage_sel_regmap,
-@@ -1320,15 +1384,15 @@
+@@ -1320,19 +1384,19 @@
  			(AXP8191, DCDC1, "dcdc1", "vin-ps", axp8191_dcdc1_ranges,
  			0x20, AXP8191_DC1OUT_VOL, GENMASK(4, 0),
  			AXP8191_DCDC_CTL1, BIT(0)),
@@ -104,3 +104,8 @@
  			(AXP8191, DCDC4, "dcdc4", "vin-ps", axp8191_dcdc4_ranges,
  			0x58, AXP8191_DC4OUT_VOL, GENMASK(6, 0),
  			AXP8191_DCDC_CTL1, BIT(3)),
+-	AXP_DESC_RANGES_VOL_DELAY
++	AXP_DESC_RANGES_VOL_STEPPED
+ 			(AXP8191, DCDC5, "dcdc5", "vin-ps", axp8191_dcdc5_ranges,
+ 			0x58, AXP8191_DC5OUT_VOL, GENMASK(6, 0),
+ 			AXP8191_DCDC_CTL1, BIT(4)),
