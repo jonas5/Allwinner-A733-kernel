@@ -332,17 +332,67 @@ ci_configure_uart_and_splash() {
   [ -f "${mnt}/usr/lib/systemd/system/serial-getty@.service" ] && [ ! -e "${mnt}${sgetty_unit}" ] && sgetty_unit="/usr/lib/systemd/system/serial-getty@.service"
   sudo ln -sf "$getty_unit" "$mnt/etc/systemd/system/getty.target.wants/getty@tty1.service"
 
-  if [ "$board_dir" = "radxa-a7s" ]; then
-    # Match working local Radxa Cubie A7S release: full UART console/shell + masked plymouth.
-    sudo rm -f "$mnt/etc/systemd/system/sysinit.target.wants/plymouth-bootsplash.service" \
-      "$mnt/etc/systemd/system/plymouth-bootsplash.service" \
-      "$mnt/usr/local/bin/plymouth-bootsplash-spinner" \
-      "$mnt/etc/initramfs-tools/hooks/bootsplash.sh" \
-      "$mnt/usr/share/initramfs-tools/conf-hooks.d/orangepi-plymouth" 2>/dev/null || true
-    for psvc in plymouth.service plymouth-start.service plymouth-quit.service plymouth-quit-wait.service plymouth-read-write.service; do
-      sudo ln -sf /dev/null "$mnt/etc/systemd/system/${psvc}"
-    done
+  # Framebuffer Radxa/board bootsplash spinner on all boards (draws /dev/fb0 cleanly without blocking UART)
+  sudo cp -f scripts/plymouth-bootsplash-spinner "$mnt/usr/local/bin/plymouth-bootsplash-spinner"
+  sudo chmod 0755 "$mnt/usr/local/bin/plymouth-bootsplash-spinner"
+  sudo tee "$mnt/etc/systemd/system/plymouth-bootsplash.service" >/dev/null << SVC_EOF
+[Unit]
+Description=${board_name} Framebuffer Boot Splash Spinner
+DefaultDependencies=no
+After=systemd-udevd.service
+Before=getty.target systemd-user-sessions.service plymouth-quit.service getty@tty1.service lightdm.service
+Conflicts=shutdown.target reboot.target
 
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/plymouth-bootsplash-spinner
+StandardOutput=null
+StandardError=null
+Restart=no
+
+[Install]
+WantedBy=sysinit.target
+SVC_EOF
+  sudo mkdir -p "$mnt/etc/systemd/system/sysinit.target.wants" "$mnt/etc/systemd/system/multi-user.target.wants"
+  sudo ln -sf /etc/systemd/system/plymouth-bootsplash.service "$mnt/etc/systemd/system/sysinit.target.wants/plymouth-bootsplash.service"
+  sudo ln -sf /dev/null "$mnt/etc/systemd/system/plymouth-quit-wait.service"
+  sudo ln -sf /dev/null "$mnt/etc/systemd/system/plymouth-start.service"
+  sudo tee "$mnt/etc/systemd/system/plymouth-quit.service" >/dev/null << PQ_EOF
+[Unit]
+Description=Terminate Framebuffer Boot Splash
+After=rc-local.service systemd-user-sessions.service
+Before=getty@tty1.service lightdm.service
+
+[Service]
+Type=oneshot
+ExecStartPre=-/bin/chvt 1
+ExecStart=-/bin/touch /run/bootsplash-stop
+ExecStart=-/bin/systemctl --no-block stop plymouth-bootsplash.service
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+PQ_EOF
+  sudo ln -sf /etc/systemd/system/plymouth-quit.service "$mnt/etc/systemd/system/multi-user.target.wants/plymouth-quit.service"
+
+  sudo tee "$mnt/etc/systemd/system/getty@tty1.service.d/override.conf" >/dev/null << TTY_EOF
+[Unit]
+Description=${board_name} Interactive Console
+After=systemd-user-sessions.service rc-local.service plymouth-bootsplash.service
+
+[Service]
+ExecStart=
+ExecStartPre=-/bin/touch /run/bootsplash-stop
+ExecStartPre=-/bin/systemctl --no-block stop plymouth-bootsplash.service
+ExecStartPre=-/usr/bin/plymouth quit
+ExecStart=-/sbin/agetty --noclear --autologin ${login_user} %I \$TERM
+Type=idle
+Restart=always
+RestartSec=1
+TTY_EOF
+
+  if [ "$board_dir" = "radxa-a7s" ]; then
+    # Radxa A7S: keep full interactive UART serial console alongside framebuffer bootsplash
     sudo rm -f "$mnt/etc/systemd/system/multi-user.target.wants/journal-to-uart.service" "$mnt/etc/systemd/system/journal-to-uart.service" "$mnt/etc/systemd/journald.conf.d/uart.conf" 2>/dev/null || true
     sudo rm -f "$mnt/etc/systemd/system/serial-getty@ttyS0.service" 2>/dev/null || true
     sudo ln -sf "$sgetty_unit" "$mnt/etc/systemd/system/getty.target.wants/serial-getty@ttyS0.service"
@@ -358,73 +408,8 @@ Type=idle
 Restart=always
 RestartSec=1
 SGETTY_EOF
-
-    sudo tee "$mnt/etc/systemd/system/getty@tty1.service.d/override.conf" >/dev/null << TTY_A7S
-[Unit]
-Description=${board_name} Interactive Console
-After=systemd-user-sessions.service rc-local.service
-
-[Service]
-ExecStart=
-ExecStart=-/sbin/agetty --noclear --autologin ${login_user} %I \$TERM
-Type=idle
-Restart=always
-RestartSec=1
-TTY_A7S
   else
-    # HDMI boards (A7A, Banana Pi M8, Orange Pi 4 Pro): keep framebuffer spinner & UART journal stream.
-    sudo cp -f scripts/plymouth-bootsplash-spinner "$mnt/usr/local/bin/plymouth-bootsplash-spinner"
-    sudo chmod 0755 "$mnt/usr/local/bin/plymouth-bootsplash-spinner"
-    sudo tee "$mnt/etc/systemd/system/plymouth-bootsplash.service" >/dev/null << SVC_EOF
-[Unit]
-Description=${board_name} Framebuffer Boot Splash Spinner
-DefaultDependencies=no
-After=systemd-udevd.service
-Before=getty.target systemd-user-sessions.service plymouth-quit.service getty@tty1.service
-Conflicts=shutdown.target reboot.target
-
-[Service]
-Type=simple
-ExecStart=/usr/local/bin/plymouth-bootsplash-spinner
-StandardOutput=null
-StandardError=null
-Restart=no
-
-[Install]
-WantedBy=sysinit.target
-SVC_EOF
-    sudo mkdir -p "$mnt/etc/systemd/system/sysinit.target.wants"
-    sudo ln -sf /etc/systemd/system/plymouth-bootsplash.service "$mnt/etc/systemd/system/sysinit.target.wants/plymouth-bootsplash.service"
-    sudo ln -sf /dev/null "$mnt/etc/systemd/system/plymouth-quit-wait.service"
-    sudo ln -sf /dev/null "$mnt/etc/systemd/system/plymouth-start.service"
-    sudo tee "$mnt/etc/systemd/system/plymouth-quit.service" >/dev/null << PQ_EOF
-[Unit]
-Description=Terminate Framebuffer Boot Splash
-After=rc-local.service systemd-user-sessions.service
-
-[Service]
-Type=oneshot
-ExecStartPre=-/bin/chvt 1
-ExecStart=-/bin/touch /run/bootsplash-stop
-ExecStart=-/bin/systemctl --no-block stop plymouth-bootsplash.service
-RemainAfterExit=yes
-PQ_EOF
-
-    sudo tee "$mnt/etc/systemd/system/getty@tty1.service.d/override.conf" >/dev/null << TTY_EOF
-[Unit]
-Description=${board_name} Interactive Console
-After=systemd-user-sessions.service rc-local.service plymouth-bootsplash.service
-
-[Service]
-ExecStart=
-ExecStartPre=-/bin/touch /run/bootsplash-stop
-ExecStartPre=-/bin/systemctl --no-block stop plymouth-bootsplash.service
-ExecStartPre=-/usr/bin/plymouth quit
-ExecStart=-/sbin/agetty --noclear --autologin ${login_user} %I \$TERM
-Type=idle
-Restart=always
-RestartSec=1
-TTY_EOF
+    # HDMI boards (A7A, Banana Pi M8, Orange Pi 4 Pro): stream journal to UART.
 
     sudo rm -rf "$mnt/etc/systemd/system/serial-getty@ttyS0.service.d" "$mnt/etc/systemd/system/getty.target.wants/serial-getty@ttyS0.service" 2>/dev/null || true
     sudo ln -sf /dev/null "$mnt/etc/systemd/system/serial-getty@ttyS0.service"
