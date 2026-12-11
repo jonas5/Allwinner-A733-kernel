@@ -417,6 +417,32 @@ for scf in "$MNT/etc/sysctl.d/"*.conf; do
   sudo sed -i -E "s|^([[:space:]]*kernel\.yama\.ptrace_scope[[:space:]]*=)|# &|" "$scf"
 done
 
+# 5d. Ensure wpasupplicant & iw are installed on all Ubuntu/Debian images (e.g. minimal rootfs)
+if { [ ! -x "$MNT/sbin/wpa_supplicant" ] && [ ! -x "$MNT/usr/sbin/wpa_supplicant" ]; } ||    { [ ! -x "$MNT/sbin/iw" ] && [ ! -x "$MNT/usr/sbin/iw" ]; }; then
+  echo "[*] Installing missing wpasupplicant/iw into ${RELEASE} ${FLAVOUR} rootfs..."
+  sudo cp -f /usr/bin/qemu-aarch64-static "$MNT/usr/bin/" 2>/dev/null || true
+  sudo mount --bind /dev "$MNT/dev"
+  sudo mount -t proc proc "$MNT/proc"
+  sudo mount -t sysfs sys "$MNT/sys"
+  had_resolv_symlink=0
+  if [ -L "$MNT/etc/resolv.conf" ]; then
+    had_resolv_symlink=1
+    resolv_target=$(readlink "$MNT/etc/resolv.conf")
+    sudo rm -f "$MNT/etc/resolv.conf"
+  elif [ -f "$MNT/etc/resolv.conf" ]; then
+    sudo cp -a "$MNT/etc/resolv.conf" "$MNT/etc/resolv.conf.ci_bak"
+  fi
+  echo "nameserver 1.1.1.1" | sudo tee "$MNT/etc/resolv.conf" >/dev/null
+  sudo chroot "$MNT" env DEBIAN_FRONTEND=noninteractive bash -c     "apt-get update -qq && apt-get install -y -qq --no-install-recommends wpasupplicant iw && apt-get clean && rm -rf /var/lib/apt/lists/*"
+  sudo rm -f "$MNT/etc/resolv.conf"
+  if [ "$had_resolv_symlink" -eq 1 ]; then
+    sudo ln -sf "$resolv_target" "$MNT/etc/resolv.conf"
+  elif [ -f "$MNT/etc/resolv.conf.ci_bak" ]; then
+    sudo mv -f "$MNT/etc/resolv.conf.ci_bak" "$MNT/etc/resolv.conf"
+  fi
+  sudo umount "$MNT/sys" "$MNT/proc" "$MNT/dev"
+fi
+
 # 6. Strip private WireGuard config
 sudo rm -f "$MNT/etc/wireguard/wg0.conf" "$MNT/etc/systemd/system/multi-user.target.wants/wg-quick@wg0.service"
 
