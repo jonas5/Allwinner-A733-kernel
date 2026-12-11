@@ -1,5 +1,11 @@
 # Allwinner A733 (`sun60iw2`) Linux 6.18 Kernel, Mainline U-Boot & Image Builder
 
+[![Radxa Cubie A7A](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/radxa-a7a.yml/badge.svg)](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/radxa-a7a.yml)
+[![Radxa Cubie A7S](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/radxa-a7s.yml/badge.svg)](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/radxa-a7s.yml)
+[![Banana Pi BPI-M8](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/bananapi-m8.yml/badge.svg)](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/bananapi-m8.yml)
+[![Orange Pi 4 Pro](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/orangepi-4-pro.yml/badge.svg)](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/orangepi-4-pro.yml)
+[![Arch Linux ARM](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/archlinux.yml/badge.svg)](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/archlinux.yml)
+
 Unified source tree and GitHub Actions CI builder for Allwinner A733 boards running **Linux 6.18.67 (`sun60iw2`)** with our custom **mainline U-Boot 2026.01-rc1 HDMI/eDP framebuffer bootloader** (`u-boot-mainline-framebuffer/`).
 
 > [!WARNING]
