@@ -1,4 +1,4 @@
-# Allwinner A733 (`sun60iw2`) Linux 6.18 Kernel, Mainline U-Boot & Image Builder
+# Allwinner A733 (`sun60iw2`) Linux 7.4-rc6 Kernel, Mainline U-Boot & Image Builder (Testing Only)
 
 > [!WARNING]
 > **EXPERIMENTAL BRANCH — UNDER TESTING ONLY (`Linux 7.4-rc6`)**  
