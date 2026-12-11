@@ -253,6 +253,9 @@ sudo umount "$MNT/sys" "$MNT/proc" "$MNT/dev"
 
 # Hardening, UART console & per-board bootsplash
 ci_install_common_hardening "$MNT"
+if [ "$FLAVOUR" = "desktop-xfce" ]; then
+  ci_install_plymouth_xfce_wallpaper "$MNT" "$BOARD" "$BOARD_USER"
+fi
 ci_configure_uart_and_splash "$MNT" "$BOARD_DIR" "$BOARD_NAME" "alarm"
 
 # PowerVR GPU firmware (BXM-4-64)

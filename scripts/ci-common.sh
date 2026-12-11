@@ -443,3 +443,127 @@ JUART_EOF
     sudo ln -sf /etc/systemd/system/journal-to-uart.service "$mnt/etc/systemd/system/multi-user.target.wants/journal-to-uart.service"
   fi
 }
+
+
+ci_install_plymouth_xfce_wallpaper() {
+  local mnt="$1"
+  local board="$2"
+  local board_user="$3"
+  local src_wm=""
+  local wm=""
+
+  for wm in "boards/${board}/themes/"*/watermark.png "$mnt/usr/share/plymouth/themes/"*/watermark.png; do
+    if [ -f "$wm" ]; then
+      src_wm="$wm"
+      break
+    fi
+  done
+  [ -n "$src_wm" ] || return 0
+
+  local bg_dir="$mnt/usr/share/backgrounds/a733"
+  local bg_rel="/usr/share/backgrounds/a733/plymouth-splash.png"
+  sudo mkdir -p "$bg_dir"
+  sudo cp -f "$src_wm" "$bg_dir/plymouth-splash.png"
+  sudo chmod 0644 "$bg_dir/plymouth-splash.png"
+
+  # Write XFCE desktop XML for common monitor names (Centered on solid black)
+  local xml_content
+  xml_content='<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-desktop" version="1.0">
+  <property name="backdrop" type="empty">
+    <property name="screen0" type="empty">
+      <property name="monitor0" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="1"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/a733/plymouth-splash.png"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.0"/>
+            <value type="double" value="0.0"/>
+            <value type="double" value="0.0"/>
+            <value type="double" value="1.0"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitordefault" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="1"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/a733/plymouth-splash.png"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.0"/>
+            <value type="double" value="0.0"/>
+            <value type="double" value="0.0"/>
+            <value type="double" value="1.0"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitorHDMI-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="1"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/a733/plymouth-splash.png"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.0"/>
+            <value type="double" value="0.0"/>
+            <value type="double" value="0.0"/>
+            <value type="double" value="1.0"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitorDP-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="1"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/a733/plymouth-splash.png"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.0"/>
+            <value type="double" value="0.0"/>
+            <value type="double" value="0.0"/>
+            <value type="double" value="1.0"/>
+          </property>
+        </property>
+      </property>
+    </property>
+  </property>
+</channel>'
+
+  local cfg_dir
+  for cfg_dir in "$mnt/etc/xdg/xfce4/xfconf/xfce-perchannel-xml" "$mnt/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml" "$mnt/home/${board_user}/.config/xfce4/xfconf/xfce-perchannel-xml"; do
+    sudo mkdir -p "$cfg_dir"
+    printf '%s
+' "$xml_content" | sudo tee "$cfg_dir/xfce4-desktop.xml" >/dev/null
+  done
+  if [ -d "$mnt/home/${board_user}/.config" ]; then
+    sudo chroot "$mnt" chown -R "${board_user}:${board_user}" "/home/${board_user}/.config" 2>/dev/null || true
+  fi
+
+  # Autostart helper to bind any XRandR output name (HDMI-1, DP-1, DP-2, eDP-1, etc.) on first login
+  sudo mkdir -p "$mnt/usr/local/bin" "$mnt/etc/xdg/autostart"
+  sudo tee "$mnt/usr/local/bin/a733-set-xfce-wallpaper.sh" >/dev/null << 'WALL_EOF'
+#!/bin/sh
+STAMP="$HOME/.config/.a733_wallpaper_done"
+[ -f "$STAMP" ] && exit 0
+IMG="/usr/share/backgrounds/a733/plymouth-splash.png"
+[ -f "$IMG" ] || exit 0
+for prop in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$'); do
+  base="${prop%/last-image}"
+  xfconf-query -c xfce4-desktop -p "$prop" -n -t string -s "$IMG" 2>/dev/null || true
+  xfconf-query -c xfce4-desktop -p "${base}/image-style" -n -t int -s 1 2>/dev/null || true
+  xfconf-query -c xfce4-desktop -p "${base}/color-style" -n -t int -s 0 2>/dev/null || true
+  xfconf-query -c xfce4-desktop -p "${base}/rgba1" -n -t double -s 0.0 -t double -s 0.0 -t double -s 0.0 -t double -s 1.0 2>/dev/null || true
+done
+mkdir -p "$(dirname "$STAMP")"
+touch "$STAMP"
+WALL_EOF
+  sudo chmod 0755 "$mnt/usr/local/bin/a733-set-xfce-wallpaper.sh"
+
+  sudo tee "$mnt/etc/xdg/autostart/a733-set-xfce-wallpaper.desktop" >/dev/null << 'DESK_EOF'
+[Desktop Entry]
+Type=Application
+Name=A733 Plymouth Wallpaper Setup
+Exec=/usr/local/bin/a733-set-xfce-wallpaper.sh
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+DESK_EOF
+}
