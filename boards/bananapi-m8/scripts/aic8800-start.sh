@@ -42,9 +42,17 @@ fi
 
 # Load SDIO AIC8800 stack
 echo "[*] Loading cfg80211, aic8800_bsp, aic8800_fdrv, and aic8800_btlpm..."
+# Enable driver debug logs only when AIC8800_DEBUG=true (or 1)
+[ -f /etc/default/aic8800 ] && . /etc/default/aic8800
+AIC_DBG_FDRV=""
+AIC_DBG_BSP=""
+if [ "${AIC8800_DEBUG:-false}" = "true" ] || [ "${AIC8800_DEBUG:-0}" = "1" ]; then
+    AIC_DBG_FDRV="aicwf_dbg_level=31"
+    AIC_DBG_BSP="aicwf_dbg_level_bsp=15"
+fi
 modprobe cfg80211 2>/dev/null || true
-modprobe aic8800_bsp aic_fw_path=/lib/firmware/aic8800D80 2>/dev/null || true
-modprobe aic8800_fdrv 2>/dev/null || true
+modprobe aic8800_bsp aic_fw_path=/lib/firmware/aic8800D80 $AIC_DBG_BSP 2>/dev/null || true
+modprobe aic8800_fdrv $AIC_DBG_FDRV 2>/dev/null || true
 modprobe aic8800_btlpm 2>/dev/null || true
 sleep 2
 

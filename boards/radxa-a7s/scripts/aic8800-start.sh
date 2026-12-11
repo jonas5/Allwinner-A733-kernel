@@ -61,9 +61,17 @@ fi
 
 # 6. Load wireless subsystem and firmware loader module
 echo "[*] Loading cfg80211 and aic_load_fw..."
+# Enable driver debug logs only when AIC8800_DEBUG=true (or 1)
+[ -f /etc/default/aic8800 ] && . /etc/default/aic8800
+AIC_DBG_FDRV=""
+AIC_DBG_BSP=""
+if [ "${AIC8800_DEBUG:-false}" = "true" ] || [ "${AIC8800_DEBUG:-0}" = "1" ]; then
+    AIC_DBG_FDRV="aicwf_dbg_level=31"
+    AIC_DBG_BSP="aicwf_dbg_level_bsp=15"
+fi
 modprobe cfg80211 2>/dev/null || true
 modprobe aic_zlp_quirk 2>/dev/null || true
-modprobe aic_load_fw 2>/dev/null || true
+modprobe aic_load_fw $AIC_DBG_FDRV 2>/dev/null || true
 
 # 7. Wait for AIC8800 USB device to renumerate as 8d81 (normal operational mode)
 if lsusb 2>/dev/null | grep -qi "a69c:8d80"; then
@@ -79,7 +87,7 @@ fi
 
 # 8. Load Wi-Fi driver and Bluetooth driver
 echo "[*] Loading aic8800_fdrv and aic_btusb..."
-modprobe aic8800_fdrv 2>/dev/null || true
+modprobe aic8800_fdrv $AIC_DBG_FDRV 2>/dev/null || true
 modprobe aic_btusb 2>/dev/null || true
 sleep 1
 
