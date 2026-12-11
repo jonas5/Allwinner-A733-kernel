@@ -105,7 +105,8 @@ if [ -n "$VMLINUX_PATH" ]; then
   VMLINUX_BASE=$(basename "$VMLINUX_PATH")
   INITRD_LINE=""
   [ -n "$INITRD_PATH" ] && INITRD_LINE="      initrd /boot/$(basename "$INITRD_PATH")"
-  sudo mkdir -p "$MNT/boot/extlinux" "$MNT/extlinux"
+  sudo mkdir -p "$MNT/boot/extlinux"
+  sudo rm -rf "$MNT/extlinux"
   sudo tee "$MNT/boot/extlinux/extlinux.conf" >/dev/null << EXT_EOF
 menu title ${BOARD_NAME} Boot Options
 timeout 3
@@ -118,7 +119,6 @@ ${INITRD_LINE}
       fdt /boot/board.dtb
       append root=${ROOT_DEV} rootwait rootdelay=1 ${CONSOLE_CMDLINE} ${EXTRA_KERNEL_ARGS}
 EXT_EOF
-  sudo cp -f "$MNT/boot/extlinux/extlinux.conf" "$MNT/extlinux/extlinux.conf"
   sudo mkimage -A arm64 -O linux -T kernel -C none -a 0x41000000 -e 0x41000000 -n "Linux-${KVER_RAW}" -d "$VMLINUX_PATH" "$MNT/boot/uImage" >/dev/null
 fi
 
