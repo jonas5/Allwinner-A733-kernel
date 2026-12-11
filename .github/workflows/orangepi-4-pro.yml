@@ -116,7 +116,7 @@ jobs:
           BOARD_DIR: orangepi-4-pro
           BOARD_NAME: "Orange Pi 4 Pro"
           BOARD_HOST: orangepi-4-pro
-          BOARD_USER: a733
+          BOARD_USER: orangepi
           DTB_NAME: sun60i-a733-orangepi-4-pro.dtb
           IMG_PREFIX: OrangePi-4-Pro
           ENV_FILE: a733Env.txt
@@ -136,8 +136,8 @@ jobs:
             ## Orange Pi 4 Pro (${{ inputs.release || 'trixie' }} ${{ inputs.flavour || 'minimal' }}) — Linux 6.18.67
 
             ### Default Login
-            - **Username:** `a733`
-            - **Password:** `a733` (passwordless `sudo` enabled)
+            - **Username:** `orangepi`
+            - **Password:** `orangepi` (passwordless `sudo` enabled)
             - Optional first-boot setup (password, mirror, timezone): `sudo sbc-onboarding`
 
             ### Download & Verify
