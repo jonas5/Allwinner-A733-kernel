@@ -1,6 +1,8 @@
---- a/drivers/usb/typec/tcpm/tcpci.c	2026-12-04 23:15:53.956309007 +0000
-+++ b/drivers/usb/typec/tcpm/tcpci.c	2026-12-04 23:15:54.016309818 +0000
-@@ -716,7 +716,11 @@
+diff --git a/drivers/usb/typec/tcpm/tcpci.c b/drivers/usb/typec/tcpm/tcpci.c
+index c6165466c..5c531bbc4 100644
+--- a/drivers/usb/typec/tcpm/tcpci.c
++++ b/drivers/usb/typec/tcpm/tcpci.c
+@@ -722,7 +722,11 @@ irqreturn_t tcpci_irq(struct tcpci *tcpci)
  	int irq_ret;
  	unsigned int raw;
  
@@ -13,7 +15,7 @@
  	irq_ret = status & tcpci->alert_mask;
  
  process_status:
-@@ -763,8 +767,13 @@
+@@ -770,8 +774,13 @@ irqreturn_t tcpci_irq(struct tcpci *tcpci)
  		tcpci_read16(tcpci, TCPC_RX_HDR, &header);
  		msg.header = cpu_to_le16(header);
  
@@ -29,15 +31,15 @@
  
  		if (payload_cnt > 0)
  			regmap_raw_read(tcpci->regmap, TCPC_RX_DATA,
-@@ -775,6 +784,7 @@
- 
- 		tcpm_pd_receive(tcpci->port, &msg, TCPC_TX_SOP);
+@@ -788,6 +797,7 @@ irqreturn_t tcpci_irq(struct tcpci *tcpci)
+ 		if (tcpci->rx_type_mask & BIT(rx_type))
+ 			tcpm_pd_receive(tcpci->port, &msg, rx_type);
  	}
 +skip_rx:
  
  	if (tcpci->data->vbus_vsafe0v && (status & TCPC_ALERT_EXTENDED_STATUS)) {
  		ret = regmap_read(tcpci->regmap, TCPC_EXTENDED_STATUS, &raw);
-@@ -792,7 +802,9 @@
+@@ -805,7 +815,9 @@ irqreturn_t tcpci_irq(struct tcpci *tcpci)
  	else if (status & TCPC_ALERT_TX_FAILED)
  		tcpm_pd_transmit_complete(tcpci->port, TCPC_TX_FAILED);
  

@@ -1,8 +1,8 @@
 diff --git a/drivers/mmc/host/Kconfig b/drivers/mmc/host/Kconfig
-index c94ae4794..4b5a8f851 100644
+index 79bfc425e..4233dd94e 100644
 --- a/drivers/mmc/host/Kconfig
 +++ b/drivers/mmc/host/Kconfig
-@@ -982,7 +982,7 @@ config MMC_REALTEK_USB
+@@ -966,7 +966,7 @@ config MMC_REALTEK_USB
  config MMC_SUNXI
  	tristate "Allwinner sunxi SD/MMC Host Controller support"
  	depends on ARCH_SUNXI || COMPILE_TEST
@@ -12,10 +12,10 @@ index c94ae4794..4b5a8f851 100644
  	  This selects support for the SD/MMC Host Controller on
  	  Allwinner sunxi SoCs.
 diff --git a/drivers/mmc/host/sunxi-mmc.c b/drivers/mmc/host/sunxi-mmc.c
-index 8dbcff53a..77c508277 100644
+index c7fda9c66..486c3f24e 100644
 --- a/drivers/mmc/host/sunxi-mmc.c
 +++ b/drivers/mmc/host/sunxi-mmc.c
-@@ -36,6 +36,8 @@
+@@ -35,6 +35,8 @@
  #include <linux/scatterlist.h>
  #include <linux/slab.h>
  #include <linux/spinlock.h>
@@ -24,7 +24,7 @@ index 8dbcff53a..77c508277 100644
  
  /* register offset definitions */
  #define SDXC_REG_GCTRL	(0x00) /* SMC Global Control Register */
-@@ -277,6 +279,9 @@ struct sunxi_mmc_host {
+@@ -276,6 +278,9 @@ struct sunxi_mmc_host {
  
  	/* clock management */
  	struct clk	*clk_ahb;
@@ -34,7 +34,7 @@ index 8dbcff53a..77c508277 100644
  	struct clk	*clk_mmc;
  	struct clk	*clk_sample;
  	struct clk	*clk_output;
-@@ -296,6 +301,11 @@ struct sunxi_mmc_host {
+@@ -295,6 +300,11 @@ struct sunxi_mmc_host {
  	struct mmc_request *manual_stop_mrq;
  	int		ferror;
  
@@ -46,7 +46,7 @@ index 8dbcff53a..77c508277 100644
  	/* vqmmc */
  	bool		vqmmc_enabled;
  
-@@ -791,8 +801,14 @@ static int sunxi_mmc_clk_set_rate(struct sunxi_mmc_host *host,
+@@ -792,8 +802,14 @@ static int sunxi_mmc_clk_set_rate(struct sunxi_mmc_host *host,
  		clock <<= 1;
  	}
  
@@ -61,7 +61,7 @@ index 8dbcff53a..77c508277 100644
  		if (ret) {
  			dev_err(mmc_dev(mmc),
  				"error setting new timing mode\n");
-@@ -839,6 +855,11 @@ static int sunxi_mmc_clk_set_rate(struct sunxi_mmc_host *host,
+@@ -840,6 +856,11 @@ static int sunxi_mmc_clk_set_rate(struct sunxi_mmc_host *host,
  		mmc_writel(host, REG_SD_NTSR, rval);
  	}
  
@@ -73,7 +73,7 @@ index 8dbcff53a..77c508277 100644
  	/* sunxi_mmc_clk_set_phase expects the actual card clock rate */
  	ret = sunxi_mmc_clk_set_phase(host, ios, rate);
  	if (ret)
-@@ -957,18 +978,40 @@ static void sunxi_mmc_set_ios(struct mmc_host *mmc, struct mmc_ios *ios)
+@@ -958,18 +979,40 @@ static void sunxi_mmc_set_ios(struct mmc_host *mmc, struct mmc_ios *ios)
  static int sunxi_mmc_volt_switch(struct mmc_host *mmc, struct mmc_ios *ios)
  {
  	int ret;
@@ -119,7 +119,7 @@ index 8dbcff53a..77c508277 100644
  }
  
  static void sunxi_mmc_enable_sdio_irq(struct mmc_host *mmc, int enable)
-@@ -1242,10 +1285,28 @@ static int sunxi_mmc_enable(struct sunxi_mmc_host *host)
+@@ -1243,10 +1286,28 @@ static int sunxi_mmc_enable(struct sunxi_mmc_host *host)
  		goto error_assert_reset;
  	}
  
@@ -149,7 +149,7 @@ index 8dbcff53a..77c508277 100644
  	}
  
  	ret = clk_prepare_enable(host->clk_output);
-@@ -1276,6 +1337,12 @@ static int sunxi_mmc_enable(struct sunxi_mmc_host *host)
+@@ -1277,6 +1338,12 @@ static int sunxi_mmc_enable(struct sunxi_mmc_host *host)
  	clk_disable_unprepare(host->clk_output);
  error_disable_clk_mmc:
  	clk_disable_unprepare(host->clk_mmc);
@@ -162,7 +162,7 @@ index 8dbcff53a..77c508277 100644
  error_disable_clk_ahb:
  	clk_disable_unprepare(host->clk_ahb);
  error_assert_reset:
-@@ -1291,6 +1358,9 @@ static void sunxi_mmc_disable(struct sunxi_mmc_host *host)
+@@ -1292,6 +1359,9 @@ static void sunxi_mmc_disable(struct sunxi_mmc_host *host)
  	clk_disable_unprepare(host->clk_sample);
  	clk_disable_unprepare(host->clk_output);
  	clk_disable_unprepare(host->clk_mmc);
@@ -172,7 +172,7 @@ index 8dbcff53a..77c508277 100644
  	clk_disable_unprepare(host->clk_ahb);
  
  	if (!IS_ERR(host->reset))
-@@ -1310,6 +1380,34 @@ static int sunxi_mmc_resource_request(struct sunxi_mmc_host *host,
+@@ -1311,6 +1381,34 @@ static int sunxi_mmc_resource_request(struct sunxi_mmc_host *host,
  	if (ret)
  		return ret;
  
@@ -207,7 +207,7 @@ index 8dbcff53a..77c508277 100644
  	host->reg_base = devm_platform_ioremap_resource(pdev, 0);
  	if (IS_ERR(host->reg_base))
  		return PTR_ERR(host->reg_base);
-@@ -1340,6 +1438,10 @@ static int sunxi_mmc_resource_request(struct sunxi_mmc_host *host,
+@@ -1341,6 +1439,10 @@ static int sunxi_mmc_resource_request(struct sunxi_mmc_host *host,
  		}
  	}
  
@@ -218,7 +218,7 @@ index 8dbcff53a..77c508277 100644
  	host->reset = devm_reset_control_get_optional_exclusive(&pdev->dev,
  								"ahb");
  	if (PTR_ERR(host->reset) == -EPROBE_DEFER)
-@@ -1388,15 +1490,18 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
+@@ -1390,7 +1492,9 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
  	if (ret)
  		return ret;
  
@@ -229,8 +229,7 @@ index 8dbcff53a..77c508277 100644
  					  &host->sg_dma, GFP_KERNEL);
  	if (!host->sg_cpu) {
  		ret = dev_err_probe(&pdev->dev, -ENOMEM,
- 				    "Failed to allocate DMA descriptor mem\n");
- 		goto error_disable_mmc;
+@@ -1399,6 +1503,7 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
  	}
  
  	if (host->cfg->ccu_has_timings_switch) {
@@ -238,7 +237,7 @@ index 8dbcff53a..77c508277 100644
  		/*
  		 * Supports both old and new timing modes.
  		 * Try setting the clk to new timing mode.
-@@ -1399,6 +1504,7 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
+@@ -1407,6 +1512,7 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
  
  		/* And check the result */
  		ret = sunxi_ccu_get_mmc_timing_mode(host->clk_mmc);
@@ -246,7 +245,7 @@ index 8dbcff53a..77c508277 100644
  		if (ret < 0) {
  			/*
  			 * For whatever reason we were not able to get
-@@ -1417,14 +1523,14 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
+@@ -1425,14 +1531,14 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
  	mmc->ops		= &sunxi_mmc_ops;
  	mmc->max_blk_count	= 8192;
  	mmc->max_blk_size	= 4096;
@@ -263,7 +262,7 @@ index 8dbcff53a..77c508277 100644
  
  	/*
  	 * Some H5 devices do not have signal traces precise enough to
-@@ -1462,9 +1568,7 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
+@@ -1470,9 +1576,7 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
  		goto error_free_dma;
  
  	pm_runtime_set_active(&pdev->dev);
@@ -274,7 +273,7 @@ index 8dbcff53a..77c508277 100644
  
  	ret = mmc_add_host(mmc);
  	if (ret)
-@@ -1486,8 +1592,8 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
+@@ -1487,7 +1591,7 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
  error_disable_rpm:
  	pm_runtime_disable(&pdev->dev);
  error_free_dma:
@@ -283,8 +282,7 @@ index 8dbcff53a..77c508277 100644
  error_disable_mmc:
  	disable_irq(host->irq);
  	sunxi_mmc_disable(host);
- 
-@@ -1492,7 +1596,7 @@ static void sunxi_mmc_remove(struct platform_device *pdev)
+@@ -1505,7 +1609,7 @@ static void sunxi_mmc_remove(struct platform_device *pdev)
  		disable_irq(host->irq);
  		sunxi_mmc_disable(host);
  	}
@@ -293,7 +291,7 @@ index 8dbcff53a..77c508277 100644
  }
  
  static int sunxi_mmc_runtime_resume(struct device *dev)
-@@ -1515,18 +1619,7 @@ static int sunxi_mmc_runtime_resume(struct device *dev)
+@@ -1528,18 +1632,7 @@ static int sunxi_mmc_runtime_resume(struct device *dev)
  
  static int sunxi_mmc_runtime_suspend(struct device *dev)
  {
