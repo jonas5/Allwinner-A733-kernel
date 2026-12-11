@@ -399,11 +399,11 @@ fi
 
 # 5i. Clean up non-fatal rootfs boot warnings
 if [ -f "$MNT/etc/modules" ]; then
-  sudo sed -i -E "/^(aic8800_btlpm|pvrsrvkm)$/d" "$MNT/etc/modules"
+  sudo sed -i -E "/^(aic8800_bsp|aic8800_fdrv|aic8800_btlpm|pvrsrvkm)$/d" "$MNT/etc/modules"
 fi
 for mlf in "$MNT/etc/modules-load.d/"*.conf; do
   [ -f "$mlf" ] || continue
-  sudo sed -i -E "/^(aic8800_btlpm|pvrsrvkm)$/d" "$mlf"
+  sudo sed -i -E "/^(aic8800_bsp|aic8800_fdrv|aic8800_btlpm|pvrsrvkm)$/d" "$mlf"
 done
 if [ -f "$MNT/etc/udev/rules.d/50-usb-realtek-net.rules" ]; then
   sudo chmod 0644 "$MNT/etc/udev/rules.d/50-usb-realtek-net.rules"

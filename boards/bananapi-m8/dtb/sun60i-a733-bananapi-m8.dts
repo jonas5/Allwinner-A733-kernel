@@ -2076,9 +2076,11 @@
 			};
 			reg_aldo5: aldo5 {
 				regulator-name = "axp8191-aldo5";
-				regulator-min-microvolt = <500000>;
-				regulator-max-microvolt = <3400000>;
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
 				regulator-enable-ramp-delay = <1000>;
+				regulator-boot-on;
+				regulator-always-on;
 			};
 			reg_aldo6: aldo6 {
 				regulator-name = "axp8191-aldo6";
@@ -2180,9 +2182,11 @@
 			};
 			reg_dldo4: dldo4 {
 				regulator-name = "axp8191-dldo4";
-				regulator-min-microvolt = <500000>;
-				regulator-max-microvolt = <3400000>;
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
 				regulator-enable-ramp-delay = <1000>;
+				regulator-boot-on;
+				regulator-always-on;
 			};
 			reg_dldo5: dldo5 {
 				regulator-name = "axp8191-dldo5";
