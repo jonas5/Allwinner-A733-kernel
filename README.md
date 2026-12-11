@@ -8,6 +8,18 @@
 
 Unified source tree and GitHub Actions CI builder for Allwinner A733 boards running **Linux 6.18.67 (`sun60iw2`)** with our custom **mainline U-Boot 2026.01-rc1 HDMI/eDP framebuffer bootloader** (`u-boot-mainline-framebuffer/`).
 
+## 🦝 Allwinner A733 AI Assistant ([raccoon.ing/assistant](https://raccoon.ing/assistant))
+
+> **New — Members-Only Engineering Assistant:**  
+> Query **2,177+ verified Allwinner A733 (`sun60iw2`) bring-up logs**, Linux `6.18.67` kernel patches, U-Boot device trees, USB-C DisplayPort fixes, and board troubleshooting across **Radxa Cubie A7S**, **Radxa Cubie A7A**, **Banana Pi BPI-M8**, and **Orange Pi 4 Pro**.  
+> Paid membership directly funds ongoing Allwinner A733 open-source Linux & driver engineering.
+>
+> - 🚀 **[Launch A733 AI Assistant](https://raccoon.ing/assistant)**
+> - ☕ **[Join Membership on Buy Me a Coffee](https://buymeacoffee.com/jonas5/membership)**
+> - 📦 **[Driver Repository](https://drivers.raccoon.ing)**
+
+---
+
 ## Support & Acknowledgements
 
 Countless hours of reverse engineering, kernel debugging, mainline U-Boot bring-up, USB-C DisplayPort Alt Mode work, memory/DVFS tuning, and hardware testing have gone into making Allwinner A733 (`sun60iw2`) support genuinely usable and open source for the community.
