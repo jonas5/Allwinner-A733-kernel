@@ -1245,15 +1245,20 @@ ui_gpu_driver_menu() {
 # ------------------------------------------------------------------------------
 # Boot Kernel Verbosity / extlinux.conf Loglevel Switcher (All A733 Boards)
 # ------------------------------------------------------------------------------
-find_extlinux_conf() {
-    local candidate
-    for candidate in "${GPU_ROOT}/boot/extlinux/extlinux.conf" "${GPU_ROOT}/boot/boot/extlinux/extlinux.conf"; do
+find_all_extlinux_confs() {
+    local candidate found=0
+    for candidate in "${GPU_ROOT}/extlinux/extlinux.conf" "${GPU_ROOT}/boot/extlinux/extlinux.conf" "${GPU_ROOT}/boot/boot/extlinux/extlinux.conf"; do
         if [ -f "$candidate" ]; then
             echo "$candidate"
-            return 0
+            found=1
         fi
     done
-    return 1
+    [ "$found" -eq 1 ]
+}
+
+find_extlinux_conf() {
+    find_all_extlinux_confs | head -n 1
+    [ -n "$(find_all_extlinux_confs)" ]
 }
 
 detect_extlinux_loglevel() {
@@ -1302,33 +1307,36 @@ set_extlinux_loglevel() {
         return 1
     fi
 
-    local cfg
-    cfg=$(find_extlinux_conf) || {
-        log_error "extlinux.conf not found under ${GPU_ROOT}/boot/extlinux/"
+    local cfgs cfg
+    cfgs=$(find_all_extlinux_confs) || {
+        log_error "extlinux.conf not found under ${GPU_ROOT}/extlinux/ or ${GPU_ROOT}/boot/extlinux/"
         return 1
     }
 
-    cp -f "$cfg" "${cfg}.bak" 2>/dev/null || true
+    while IFS= read -r cfg; do
+        [ -n "$cfg" ] || continue
+        cp -f "$cfg" "${cfg}.bak" 2>/dev/null || true
 
-    local tmp_cfg
-    tmp_cfg=$(mktemp)
-    while IFS= read -r line || [ -n "$line" ]; do
-        if [[ "$line" =~ ^[[:space:]]*append[[:space:]] ]]; then
-            # Strip existing quiet token so we control it cleanly
-            line=$(echo "$line" | sed -E "s/[[:space:]]+quiet([[:space:]]|$)/\1/g")
-            if echo "$line" | grep -qE "[[:space:]]loglevel=[0-9]+"; then
-                line=$(echo "$line" | sed -E "s/([[:space:]]loglevel=)[0-9]+/\1${lvl}/g")
-            else
-                line="${line} loglevel=${lvl}"
+        local tmp_cfg
+        tmp_cfg=$(mktemp)
+        while IFS= read -r line || [ -n "$line" ]; do
+            if [[ "$line" =~ ^[[:space:]]*append[[:space:]] ]]; then
+                # Strip existing quiet token so we control it cleanly
+                line=$(echo "$line" | sed -E "s/[[:space:]]+quiet([[:space:]]|$)/\1/g")
+                if echo "$line" | grep -qE "[[:space:]]loglevel=[0-9]+"; then
+                    line=$(echo "$line" | sed -E "s/([[:space:]]loglevel=)[0-9]+/\1${lvl}/g")
+                else
+                    line="${line} loglevel=${lvl}"
+                fi
+                if [ "$lvl" -le 1 ]; then
+                    line="${line} quiet"
+                fi
             fi
-            if [ "$lvl" -le 1 ]; then
-                line="${line} quiet"
-            fi
-        fi
-        printf "%s\n" "$line" >> "$tmp_cfg"
-    done < "$cfg"
-    mv -f "$tmp_cfg" "$cfg"
-    chmod 0644 "$cfg" 2>/dev/null || true
+            printf "%s\n" "$line" >> "$tmp_cfg"
+        done < "$cfg"
+        mv -f "$tmp_cfg" "$cfg"
+        chmod 0644 "$cfg" 2>/dev/null || true
+    done <<< "$cfgs"
 
     # Keep *Env.txt verbosity in sync if present
     local envf
@@ -1412,28 +1420,31 @@ set_extlinux_cma() {
         return 1
     fi
 
-    local cfg
-    cfg=$(find_extlinux_conf) || {
-        log_error "extlinux.conf not found under ${GPU_ROOT}/boot/extlinux/"
+    local cfgs cfg
+    cfgs=$(find_all_extlinux_confs) || {
+        log_error "extlinux.conf not found under ${GPU_ROOT}/extlinux/ or ${GPU_ROOT}/boot/extlinux/"
         return 1
     }
 
-    cp -f "$cfg" "${cfg}.bak" 2>/dev/null || true
+    while IFS= read -r cfg; do
+        [ -n "$cfg" ] || continue
+        cp -f "$cfg" "${cfg}.bak" 2>/dev/null || true
 
-    local tmp_cfg
-    tmp_cfg=$(mktemp)
-    while IFS= read -r line || [ -n "$line" ]; do
-        if [[ "$line" =~ ^[[:space:]]*append[[:space:]] ]]; then
-            if echo "$line" | grep -qE "[[:space:]]cma=[^[:space:]]+"; then
-                line=$(echo "$line" | sed -E "s/([[:space:]]cma=)[^[:space:]]+/\1${cma_val}/g")
-            else
-                line="${line} cma=${cma_val}"
+        local tmp_cfg
+        tmp_cfg=$(mktemp)
+        while IFS= read -r line || [ -n "$line" ]; do
+            if [[ "$line" =~ ^[[:space:]]*append[[:space:]] ]]; then
+                if echo "$line" | grep -qE "[[:space:]]cma=[^[:space:]]+"; then
+                    line=$(echo "$line" | sed -E "s/([[:space:]]cma=)[^[:space:]]+/\1${cma_val}/g")
+                else
+                    line="${line} cma=${cma_val}"
+                fi
             fi
-        fi
-        printf "%s\n" "$line" >> "$tmp_cfg"
-    done < "$cfg"
-    mv -f "$tmp_cfg" "$cfg"
-    chmod 0644 "$cfg" 2>/dev/null || true
+            printf "%s\n" "$line" >> "$tmp_cfg"
+        done < "$cfg"
+        mv -f "$tmp_cfg" "$cfg"
+        chmod 0644 "$cfg" 2>/dev/null || true
+    done <<< "$cfgs"
 
     # Keep *Env.txt extraargs cma= in sync if present
     local envf
