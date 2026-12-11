@@ -131,6 +131,9 @@ sudo tee "$MNT/etc/fstab" >/dev/null << FSTAB_EOF
 ${ROOT_DEV} / ext4 defaults,noatime,nodiscard 0 1
 FSTAB_EOF
 
+# Comment out DownloadUser = alpm so pacman works without Landlock/alpm sandbox issues
+[ -f "$MNT/etc/pacman.conf" ] && sudo sed -i 's/^DownloadUser.*/#DownloadUser = alpm/' "$MNT/etc/pacman.conf"
+
 sudo tee "$MNT/etc/motd" >/dev/null << MOTD_EOF
 
      /\\         Arch Linux ARM — ${BOARD_NAME} (Allwinner A733)
