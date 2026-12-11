@@ -58,20 +58,30 @@ def sig_handler(signum, frame):
     global running
     running = False
 
+KDSETMODE = 0x4B3A
+KD_TEXT = 0x00
+KD_GRAPHICS = 0x01
+
 def hide_cursor_and_cls():
-    for tty in ["/dev/tty1", "/dev/tty0"]:
+    import fcntl
+    for tty in ["/dev/tty1", "/dev/tty2", "/dev/tty0"]:
         if os.path.exists(tty):
             try:
                 with open(tty, "wb", buffering=0) as f:
                     f.write(b"\033[2J\033[H\033[?25l")
+                    if tty in ("/dev/tty1", "/dev/tty2"):
+                        fcntl.ioctl(f.fileno(), KDSETMODE, KD_GRAPHICS)
             except Exception:
                 pass
 
 def show_cursor_and_cls():
-    for tty in ["/dev/tty1", "/dev/tty0"]:
+    import fcntl
+    for tty in ["/dev/tty1", "/dev/tty2", "/dev/tty0"]:
         if os.path.exists(tty):
             try:
                 with open(tty, "wb", buffering=0) as f:
+                    if tty in ("/dev/tty1", "/dev/tty2"):
+                        fcntl.ioctl(f.fileno(), KDSETMODE, KD_TEXT)
                     f.write(b"\033[2J\033[H\033[?25h")
             except Exception:
                 pass

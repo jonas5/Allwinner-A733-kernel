@@ -1321,15 +1321,19 @@ set_extlinux_loglevel() {
         tmp_cfg=$(mktemp)
         while IFS= read -r line || [ -n "$line" ]; do
             if [[ "$line" =~ ^[[:space:]]*append[[:space:]] ]]; then
-                # Strip existing quiet token so we control it cleanly
+                # Strip existing quiet / systemd verbosity tokens so we control them cleanly
                 line=$(echo "$line" | sed -E "s/[[:space:]]+quiet([[:space:]]|$)/\1/g")
+                line=$(echo "$line" | sed -E "s/[[:space:]]+systemd\.show_status=[^[:space:]]+//g")
+                line=$(echo "$line" | sed -E "s/[[:space:]]+systemd\.journald\.forward_to_console=[^[:space:]]+//g")
                 if echo "$line" | grep -qE "[[:space:]]loglevel=[0-9]+"; then
                     line=$(echo "$line" | sed -E "s/([[:space:]]loglevel=)[0-9]+/\1${lvl}/g")
                 else
                     line="${line} loglevel=${lvl}"
                 fi
                 if [ "$lvl" -le 1 ]; then
-                    line="${line} quiet"
+                    line="${line} quiet systemd.show_status=false"
+                else
+                    line="${line} systemd.show_status=1"
                 fi
             fi
             printf "%s\n" "$line" >> "$tmp_cfg"
