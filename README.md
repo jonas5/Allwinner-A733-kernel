@@ -91,6 +91,22 @@ make -j$(nproc) Image
 ---
 
 > [!WARNING]
+## Where to Buy Allwinner A733 Hardware
+
+*As an Amazon Associate I earn from qualifying purchases. Links below help support continued open-source Allwinner A733 Linux development at no extra cost to you.*
+
+| Board / Variant | Store Link |
+|---|---|
+| **Orange Pi 4 Pro** A733 4GB LPDDR5 | [View on Amazon UK](https://link.amazon/B06UU20Qb) |
+| **Orange Pi 4 Pro** A733 6GB LPDDR5 | [View on Amazon UK](https://link.amazon/B0bECXiAs) |
+| **Orange Pi 4 Pro** A733 12GB LPDDR5 | [View on Amazon UK](https://link.amazon/B0bywWlQg) |
+| **Radxa Cubie A7A** 4GB LPDDR5 (Edge AI Platform) | [View on Amazon UK](https://link.amazon/B0i32QyPh) |
+| **Radxa Cubie A7A** 6GB LPDDR5 (Edge AI Platform) | [View on Amazon UK](https://link.amazon/B0hZhjNyc) |
+| **Banana Pi BPI-M8B** Allwinner A733 (16MB SPI NOR Flash) | [View on Amazon UK](https://link.amazon/B0favOOJ0) |
+| **Banana Pi BPI-M8A** Allwinner A733 (64GB eMMC) | [View on Amazon UK](https://link.amazon/B03AXIbgG) |
+
+---
+
 > ## Warranty & Liability Disclaimer
 >
 > **THE SOFTWARE, BOOTLOADERS, KERNEL BUILDS, DEVICE TREES, AND DISK IMAGES IN THIS REPOSITORY ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED**, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT.
