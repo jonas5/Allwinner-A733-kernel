@@ -18,13 +18,6 @@ If this project saves you time or helps your A733 board run better, consider sup
 
 <a href="https://buymeacoffee.com/jonas5" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="46" style="height: 46px !important;"></a>
 
-> [!WARNING]
-> ## Warranty & Liability Disclaimer
->
-> **THE SOFTWARE, BOOTLOADERS, KERNEL BUILDS, DEVICE TREES, AND DISK IMAGES IN THIS REPOSITORY ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED**, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT.
->
-> These builds are experimental and actively developed for Allwinner A733 hardware. **Flashing bootloaders, kernels, or images carries inherent risk** (including boot failure, hardware damage, or data loss). **Use entirely at your own risk** — always back up your data before flashing. In no event shall the authors or contributors be liable for any claim, damages, or other liability arising from the use of these files.
-
 ## Supported Boards
 
 | Board | Status | Bootloader | Display Status | Wi-Fi / Storage / Memory | Releases |
@@ -83,3 +76,11 @@ export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- LOCALVERSION=""
 make -j$(nproc) Image
 ```
 
+---
+
+> [!WARNING]
+> ## Warranty & Liability Disclaimer
+>
+> **THE SOFTWARE, BOOTLOADERS, KERNEL BUILDS, DEVICE TREES, AND DISK IMAGES IN THIS REPOSITORY ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED**, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT.
+>
+> These builds are experimental and actively developed for Allwinner A733 hardware. **Flashing bootloaders, kernels, or images carries inherent risk** (including boot failure, hardware damage, or data loss). **Use entirely at your own risk** — always back up your data before flashing. In no event shall the authors or contributors be liable for any claim, damages, or other liability arising from the use of these files.
