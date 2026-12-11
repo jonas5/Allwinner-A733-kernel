@@ -8,6 +8,16 @@
 
 Unified source tree and GitHub Actions CI builder for Allwinner A733 boards running **Linux 6.18.67 (`sun60iw2`)** with our custom **mainline U-Boot 2026.01-rc1 HDMI/eDP framebuffer bootloader** (`u-boot-mainline-framebuffer/`).
 
+## Support & Acknowledgements
+
+Countless hours of reverse engineering, kernel debugging, mainline U-Boot bring-up, USB-C DisplayPort Alt Mode work, memory/DVFS tuning, and hardware testing have gone into making Allwinner A733 (`sun60iw2`) support genuinely usable and open source for the community.
+
+Special thanks to **Banana Pi** and **Radxa** for generously providing hardware boards that made this open-source development and validation possible.
+
+If this project saves you time or helps your A733 board run better, consider supporting continued development:
+
+<a href="https://buymeacoffee.com/jonas5" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="46" style="height: 46px !important;"></a>
+
 > [!WARNING]
 > ## Warranty & Liability Disclaimer
 >
@@ -73,8 +83,3 @@ export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- LOCALVERSION=""
 make -j$(nproc) Image
 ```
 
----
-
-## Support
-
-<a href="https://buymeacoffee.com/jonas5" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="46" style="height: 46px !important;"></a>
