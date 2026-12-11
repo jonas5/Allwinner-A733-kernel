@@ -90,7 +90,6 @@ make -j$(nproc) Image
 
 ---
 
-> [!WARNING]
 ## Where to Buy Allwinner A733 Hardware
 
 *As an Amazon Associate I earn from qualifying purchases. Links below help support continued open-source Allwinner A733 Linux development at no extra cost to you.*
@@ -107,6 +106,7 @@ make -j$(nproc) Image
 
 ---
 
+> [!WARNING]
 > ## Warranty & Liability Disclaimer
 >
 > **THE SOFTWARE, BOOTLOADERS, KERNEL BUILDS, DEVICE TREES, AND DISK IMAGES IN THIS REPOSITORY ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED**, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT.
