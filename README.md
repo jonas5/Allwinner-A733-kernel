@@ -1,6 +1,6 @@
 # Allwinner A733 (`sun60iw2`) Linux 6.18 Kernel, Mainline U-Boot & Image Builder
 
-Unified source tree and GitHub Actions CI builder for Allwinner A733 boards running **Linux 6.18.64 (`sun60iw2`)** with our custom **mainline U-Boot 2026.01-rc1 HDMI framebuffer bootloader** (`u-boot-mainline-framebuffer/`).
+Unified source tree and GitHub Actions CI builder for Allwinner A733 boards running **Linux 6.18.67 (`sun60iw2`)** with our custom **mainline U-Boot 2026.01-rc1 HDMI/eDP framebuffer bootloader** (`u-boot-mainline-framebuffer/`).
 
 > [!WARNING]
 > ## Warranty & Liability Disclaimer
@@ -11,46 +11,45 @@ Unified source tree and GitHub Actions CI builder for Allwinner A733 boards runn
 
 ## Supported Boards
 
-| Board | Bootloader | Display Status | Wi-Fi / Storage | Latest Release |
-|---|---|---|---|---|
-| **Radxa Cubie A7A** | Mainline U-Boot (`radxa-cubie-a7a_defconfig`) | Native HDMI (`boot.bmp` splash, `/dev/fb0`, Plymouth spinner, `tty1` autologin, quiet `tty2` console) | `AIC8800D80` USB (`sunxi-ehci` rebind), `25 MHz` MMC fix | [`radxa-cubie-a7a-v1.0.0-final`](https://github.com/jonas5/Allwinner-A733-kernel/releases/tag/radxa-cubie-a7a-v1.0.0-final) |
-| **Radxa Cubie A7S** | Mainline U-Boot (`radxa-cubie-a7s_defconfig`) | Type-C DP Alt Mode (`lane_invert = <0 0 0 0>`, `combo0_get_phys_lane()` reverse fix, `TCON4` scanout verified; passive USB-C→DP cable test pending) | `AIC8800D80` USB (`sunxi-ehci` rebind), `25 MHz` MMC fix | [GitHub Releases](https://github.com/jonas5/Allwinner-A733-kernel/releases) |
-| **Banana Pi BPI-M8** | Mainline U-Boot (`u-boot-mainline-framebuffer`) | Native HDMI (`boot.bmp` splash, Plymouth framebuffer spinner, `tty2`/`tty1` split) | `AIC8800` Wi-Fi, SD/eMMC | [GitHub Releases](https://github.com/jonas5/Allwinner-A733-kernel/releases) |
+| Board | Status | Bootloader | Display Status | Wi-Fi / Storage / Memory | Releases |
+|---|---|---|---|---|---|
+| **Radxa Cubie A7A** | **Confirmed Working** | Mainline U-Boot (`radxa-cubie-a7a_defconfig`) | Native HDMI (`boot.bmp` splash, `/dev/fb0`, Plymouth spinner, `tty1` autologin, quiet `tty2` console) | `AIC8800D80` USB (`sunxi-ehci` rebind), `25 MHz` MMC, 8 GiB LPDDR5 verified (`stressapptest` PASS) | [GitHub Releases](https://github.com/jonas5/Allwinner-A733-kernel/releases) |
+| **Radxa Cubie A7S** | **Confirmed Working** | Mainline U-Boot (`radxa-cubie-a7s_defconfig`) | **USB-C DisplayPort Alt Mode video confirmed working** (`lane_invert = <0 0 0 0>`, `combo0_get_phys_lane()` reverse fix, `TCON4` scanout, U-Boot logo + Plymouth + XFCE) | `AIC8800D80` USB (`sunxi-ehci` rebind), `50 MHz` MMC, `V0.6034` 4 GiB LPDDR5 `boot0` (`stressapptest` PASS) | [GitHub Releases](https://github.com/jonas5/Allwinner-A733-kernel/releases) |
+| **Banana Pi BPI-M8** | **Confirmed Working** | Mainline U-Boot (`bananapi-m8_defconfig`) | Native HDMI (`boot.bmp` splash, Plymouth framebuffer spinner, `tty2`/`tty1` split) | `AIC8800D80` SDIO (`4021000.mmc`, `aldo5`/`dldo4` rails, SDIO firmware), RTL8211F GbE, 4 GiB LPDDR5 verified (`stressapptest` PASS) | [GitHub Releases](https://github.com/jonas5/Allwinner-A733-kernel/releases) |
 
-> **Note:** **Orange Pi 4 Pro** support will be integrated later once the mainline bootloader and display pipeline work for the three boards above is finalized.
+> **Note:** **Orange Pi 4 Pro** has CI workflow support in `.github/workflows/orangepi-4-pro.yml` and SDIO `aic8800D80` firmware synced, pending live hardware verification.
 
 ---
 
 ## Repository Layout
 
-- **`a733-allwinner-kernel/`** — Custom Linux `6.18.64-sun60iw2` BSP driver overrides (`bsp/drivers/drm/`, `bsp/drivers/phy/`) and kernel defconfig (`config/a733_linux6.18_defconfig`).
-- **`u-boot-mainline-framebuffer/`** — Custom U-Boot `2026.01-rc1` source tree with `sunxi-drm` HDMI splash / framebuffer support and board defconfigs (`radxa-cubie-a7a_defconfig`, `radxa-cubie-a7s_defconfig`).
-- **`boards/`** — Per-board DTBs, boot logos (`boot.bmp`, `logo.bmp`), MOTD headers, TF-A `bl31.bin`, and image customization scripts:
-  - `boards/radxa-a7a/` (`build-a7a-v1.0.0-final.sh`)
-  - `boards/radxa-a7s/` (`build-v1843.sh` / `aic8800-start.sh`)
-  - `boards/bananapi-m8/` (`build-bpi-m8-v1.5.1-clean.sh`)
-- **`drivers/extra/dp/`** — Reference 6.6 BSP DisplayPort driver sources (retained for Type-C DP Alt Mode cross-checking).
-- **`.github/workflows/build-a733-image.yml`** — Multi-board / multi-distro GitHub Actions CI workflow.
+- **`a733-allwinner-kernel/`** — Custom Linux `6.18.67-sun60iw2` BSP driver overrides (`bsp/drivers/drm/`, `bsp/drivers/phy/`) and kernel defconfig (`config/a733_linux6.18_defconfig`).
+- **`u-boot-mainline-framebuffer/`** — Custom U-Boot `2026.01-rc1` source tree with `sunxi-drm` HDMI/eDP splash & framebuffer support and per-board defconfigs (`radxa-cubie-a7a_defconfig`, `radxa-cubie-a7s_defconfig`, `bananapi-m8_defconfig`, `orangepi-4-pro_defconfig`).
+- **`boards/`** — Per-board DTBs, isolated `patches/{kernel,bsp}/`, `boot0_sdcard.fex`, `boot_package.fex`, TF-A `bl31.bin`, logos, Plymouth themes, firmware, and scripts (`aic8800-start.sh`, `sbc-onboarding`).
+- **`drivers/extra/`** — Out-of-tree kernel modules (`aic8800` SDIO & USB, hardened `dwmac-sun60iw2`, `maxio` PHY, `sunxi_reboot_fix`).
+- **`scripts/`** — Shared CI build & rootfs customization helpers (`ci-common.sh`, `ci-customize-image.sh`, `ci-build-arch.sh`).
+- **`.github/workflows/`** — Per-board Ubuntu/Debian workflows (`radxa-cubie-a7a.yml`, `radxa-cubie-a7s.yml`, `bananapi-m8.yml`, `orangepi-4-pro.yml`) and Arch Linux ARM (`archlinux.yml`).
+- **`docs/`** — Hardware references, handover notes, and [AIC8800 Wireless Driver Debug Logging](docs/AIC8800-DEBUG-LOGGING.md).
 
 ---
 
 ## Key Fixes Included
 
-- **DRM `/dev/fb0` Emulation (`sunxi_drm_drv.c`)**: Added `DRM_FBDEV_DMA_DRIVER_OPS` and `drm_client_setup()` so `/dev/fb0` and `fbcon` initialize reliably even if HDMI HPD is not asserted at probe time.
-- **Plymouth Boot Splash & Clean Console Split**: `console=ttyS0,115200 console=tty2 loglevel=0 quiet vt.global_cursor_default=0` keeps `tty1` silent during boot while `plymouth-bootsplash.service` renders the animated framebuffer spinner until `getty@tty1` hands off cleanly.
-- **USB 2.0 `sunxi-ehci` Enumeration (`AIC8800D80`)**: Rebinds `4101000.ehci0-controller` and `4200000.ehci1-controller` on boot (`aic8800-start.sh`) to recover from early `-110` (`-ETIMEDOUT`) probe races, bringing up `a69c:8d81` (`wlan0`).
-- **SD Card I/O Stability**: Clamps `mmc@4020000` `max-frequency` to `25000000` (25 MHz) and strips conflicting `sd-uhs-*` / `vqmmc-supply` nodes on Radxa boards to prevent SD timeouts/reboots under heavy `apt` writes.
-- **Type-C DP Alt Mode (`radxa-cubie-a7s`)**: Sets `lane_invert = <0 0 0 0>`, enables all 4 ComboPHY lanes, and fixes `combo0_get_phys_lane()` for `TYPEC_ORIENTATION_REVERSE`.
+- **Confirmed USB-C DP Alt Mode (`radxa-cubie-a7s`)**: Sets `lane_invert = <0 0 0 0>`, enables all 4 ComboPHY lanes, fixes `combo0_get_phys_lane()` for `TYPEC_ORIENTATION_REVERSE`, and includes TCPCI/HUSB311/ET7304 support for live USB-C DisplayPort video output.
+- **CPU DVFS & Memory Stability**: Stepped AXP8191 CPU-rail voltage transitions (`0013-axp8191-step-cpu-rail-voltage-transitions.patch` including `DCDC5` + `DCDC3`) and `V0.6034` 4 GiB LPDDR5 `boot0_sdcard.fex` for `radxa-a7s`, eliminating `stressapptest` / `apt` freezes and undefined-instruction panics.
+- **Banana Pi BPI-M8 SDIO `AIC8800D80` Wi-Fi**: Enabled 3.3 V `axp8191-aldo5` / `axp8191-dldo4` regulators, switched to the SDIO `aic8800D80` firmware pack, removed `non-removable` / UHS conflicts on `mmc@4021000`, and prevented early `/etc/modules` autoload races.
+- **Quiet Wireless Driver Logging**: `aic8800` SDIO and USB kernel modules mute debug logs by default (`aicwf_dbg_level=0`, `aicwf_dbg_level_bsp=0`) and can be enabled on demand with `AIC8800_DEBUG=true` (see [docs/AIC8800-DEBUG-LOGGING.md](docs/AIC8800-DEBUG-LOGGING.md)).
+- **DRM `/dev/fb0` & Plymouth Boot Splash**: `DRM_FBDEV_DMA_DRIVER_OPS` + `drm_client_setup()`, `KD_GRAPHICS` handoff, and `console=ttyS0,115200 console=tty2 loglevel=0 quiet systemd.show_status=false` for clean Plymouth spinner rendering.
+- **USB 2.0 `sunxi-ehci` Enumeration (`radxa-a7a`, `radxa-a7s`)**: Rebinds `4101000.ehci0-controller` and `4200000.ehci1-controller` on boot (`aic8800-start.sh`) to recover from early `-110` probe races.
 
 ---
 
 ## Building from Source / GitHub CI
 
 ### Option 1: GitHub Actions CI
-Run **Actions → Build A733 Allwinner Image (Multi-Board / Multi-Distro)** (`workflow_dispatch`) and select:
-- **Board**: `radxa-a7a`, `radxa-a7s`, or `bananapi-m8`
-- **Release**: `noble`, `trixie`, or `bookworm`
-- **Flavour**: `minimal`, `server`, or `desktop-xfce`
+Run any per-board workflow under **Actions** (`workflow_dispatch`):
+- **Ubuntu / Debian**: `radxa-cubie-a7a.yml`, `radxa-cubie-a7s.yml`, `bananapi-m8.yml`, `orangepi-4-pro.yml` (`noble`, `trixie`, `bookworm`; `minimal`, `server`, `desktop-xfce`)
+- **Arch Linux ARM**: `archlinux.yml` (`radxa-a7a`, `radxa-a7s`, `bananapi-m8`, `orangepi-4-pro`; `minimal`, `server`, `desktop-xfce`)
 
 ### Option 2: Compile U-Boot Mainline Framebuffer Locally
 ```bash
@@ -61,7 +60,8 @@ make ARCH=arm CROSS_COMPILE=aarch64-linux-gnu- BL31=../boards/radxa-a7a/bootload
 
 ### Option 3: Compile Linux 6.18 Kernel Locally
 ```bash
-# Copy a733-allwinner-kernel/bsp/drivers/* and config/a733_linux6.18_defconfig into your linux-6.18.y tree
+# Copy a733-allwinner-kernel/bsp/drivers/*, boards/<board>/patches/{kernel,bsp}/*.patch,
+# and config/a733_linux6.18_defconfig into your linux-6.18.y tree
 export BSP_TOP="$(pwd)/bsp/"
 export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- LOCALVERSION=""
 make -j$(nproc) Image
