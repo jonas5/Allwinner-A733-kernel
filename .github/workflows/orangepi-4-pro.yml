@@ -132,6 +132,28 @@ jobs:
         with:
           name: Orange Pi 4 Pro (${{ inputs.release || 'trixie' }} ${{ inputs.flavour || 'minimal' }})
           tag_name: ${{ inputs.tag_name || format('orangepi-4-pro-{0}-{1}', (inputs.release || 'trixie'), (inputs.flavour || 'minimal')) }}
+          body: |
+            ## Orange Pi 4 Pro (${{ inputs.release || 'trixie' }} ${{ inputs.flavour || 'minimal' }}) — Linux 6.18.67
+
+            ### Default Login
+            - **Username:** `a733`
+            - **Password:** `a733` (passwordless `sudo` enabled)
+            - Optional first-boot setup (password, mirror, timezone): `sudo sbc-onboarding`
+
+            ### Download & Verify
+            ```bash
+            wget https://github.com/jonas5/Allwinner-A733-kernel/releases/download/${{ inputs.tag_name || format('orangepi-4-pro-{0}-{1}', (inputs.release || 'trixie'), (inputs.flavour || 'minimal')) }}/OrangePi-4-Pro_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux6.18.67.img.xz
+            wget https://github.com/jonas5/Allwinner-A733-kernel/releases/download/${{ inputs.tag_name || format('orangepi-4-pro-{0}-{1}', (inputs.release || 'trixie'), (inputs.flavour || 'minimal')) }}/OrangePi-4-Pro_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux6.18.67.img.xz.sha256
+            sha256sum -c OrangePi-4-Pro_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux6.18.67.img.xz.sha256
+            ```
+
+            ### Write to microSD / eMMC
+            Replace `/dev/sdX` with your target block device (check with `lsblk` first):
+            ```bash
+            xzcat OrangePi-4-Pro_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux6.18.67.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
+            sync
+            ```
+            *(Or flash `OrangePi-4-Pro_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux6.18.67.img.xz` directly with **Raspberry Pi Imager** / **balenaEtcher**.)*
           files: |
             *.img.xz
             *.img.xz.sha256

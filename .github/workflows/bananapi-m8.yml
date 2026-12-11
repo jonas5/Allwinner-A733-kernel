@@ -132,6 +132,28 @@ jobs:
         with:
           name: Banana Pi BPI-M8 (${{ inputs.release || 'trixie' }} ${{ inputs.flavour || 'minimal' }})
           tag_name: ${{ inputs.tag_name || format('bananapi-m8-{0}-{1}', (inputs.release || 'trixie'), (inputs.flavour || 'minimal')) }}
+          body: |
+            ## Banana Pi BPI-M8 (${{ inputs.release || 'trixie' }} ${{ inputs.flavour || 'minimal' }}) — Linux 6.18.67
+
+            ### Default Login
+            - **Username:** `bananapi`
+            - **Password:** `bananapi` (passwordless `sudo` enabled)
+            - Optional first-boot setup (password, mirror, timezone): `sudo sbc-onboarding`
+
+            ### Download & Verify
+            ```bash
+            wget https://github.com/jonas5/Allwinner-A733-kernel/releases/download/${{ inputs.tag_name || format('bananapi-m8-{0}-{1}', (inputs.release || 'trixie'), (inputs.flavour || 'minimal')) }}/Banana-Pi-BPI-M8_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux6.18.67.img.xz
+            wget https://github.com/jonas5/Allwinner-A733-kernel/releases/download/${{ inputs.tag_name || format('bananapi-m8-{0}-{1}', (inputs.release || 'trixie'), (inputs.flavour || 'minimal')) }}/Banana-Pi-BPI-M8_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux6.18.67.img.xz.sha256
+            sha256sum -c Banana-Pi-BPI-M8_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux6.18.67.img.xz.sha256
+            ```
+
+            ### Write to microSD / eMMC
+            Replace `/dev/sdX` with your target block device (check with `lsblk` first):
+            ```bash
+            xzcat Banana-Pi-BPI-M8_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux6.18.67.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
+            sync
+            ```
+            *(Or flash `Banana-Pi-BPI-M8_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux6.18.67.img.xz` directly with **Raspberry Pi Imager** / **balenaEtcher**.)*
           files: |
             *.img.xz
             *.img.xz.sha256

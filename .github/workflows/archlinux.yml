@@ -177,6 +177,26 @@ jobs:
         with:
           name: ${{ steps.boardcfg.outputs.name }} (Arch Linux ARM ${{ matrix.flavour }})
           tag_name: ${{ inputs.tag_name || (matrix.flavour == 'minimal' && format('{0}-archlinux-latest', matrix.board) || format('{0}-archlinux-{1}', matrix.board, matrix.flavour)) }}
+          body: |
+            ## ${{ steps.boardcfg.outputs.name }} (Arch Linux ARM ${{ matrix.flavour }}) — Linux 6.18.67
+
+            ### Default Login
+            - **Username:** `alarm` / **Password:** `alarm` (`sudo` enabled)
+            - **Root:** `root` / `root`
+
+            ### Download & Verify
+            Download the `.img.xz` and `.img.xz.sha256` from the Assets below, then verify:
+            ```bash
+            sha256sum -c *-archlinux-*.img.xz.sha256
+            ```
+
+            ### Write to microSD / eMMC
+            Replace `/dev/sdX` with your target block device (check with `lsblk` first):
+            ```bash
+            xzcat *-archlinux-*.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
+            sync
+            ```
+            *(Or flash the `.img.xz` directly with **Raspberry Pi Imager** / **balenaEtcher**.)*
           files: |
             *.img.xz
             *.img.xz.sha256
