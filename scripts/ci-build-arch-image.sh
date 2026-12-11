@@ -64,8 +64,13 @@ LOOP=""
 MNT="/mnt/ci_arch_${BOARD_DIR}"
 cleanup() {
   set +e
+  for sub in sys proc dev; do
+    if [ -n "$MNT" ] && mountpoint -q "$MNT/$sub" 2>/dev/null; then
+      sudo umount -lf "$MNT/$sub" 2>/dev/null || true
+    fi
+  done
   if [ -n "$MNT" ] && mountpoint -q "$MNT" 2>/dev/null; then
-    sudo umount "$MNT"
+    sudo umount -lf "$MNT" 2>/dev/null || true
   fi
   if [ -n "$LOOP" ]; then
     sudo losetup -d "$LOOP" 2>/dev/null || true
@@ -205,7 +210,15 @@ sudo cp -f /usr/bin/qemu-aarch64-static "$MNT/usr/bin/" 2>/dev/null || true
 sudo mount --bind /dev "$MNT/dev"
 sudo mount -t proc proc "$MNT/proc"
 sudo mount -t sysfs sys "$MNT/sys"
-sudo cp -f /etc/resolv.conf "$MNT/etc/resolv.conf.ci_tmp" 2>/dev/null || true
+had_resolv_symlink=0
+resolv_target=""
+if [ -L "$MNT/etc/resolv.conf" ]; then
+  had_resolv_symlink=1
+  resolv_target=$(readlink "$MNT/etc/resolv.conf")
+  sudo rm -f "$MNT/etc/resolv.conf"
+elif [ -f "$MNT/etc/resolv.conf" ]; then
+  sudo cp -a "$MNT/etc/resolv.conf" "$MNT/etc/resolv.conf.ci_tmp"
+fi
 echo "nameserver 1.1.1.1" | sudo tee "$MNT/etc/resolv.conf" >/dev/null
 
 ARCH_PKGS="wpa_supplicant iw sudo"
@@ -231,7 +244,11 @@ sudo chroot "$MNT" /bin/bash -c "
 "
 
 sudo rm -f "$MNT/etc/resolv.conf"
-[ -f "$MNT/etc/resolv.conf.ci_tmp" ] && sudo mv -f "$MNT/etc/resolv.conf.ci_tmp" "$MNT/etc/resolv.conf"
+if [ "$had_resolv_symlink" -eq 1 ] && [ -n "$resolv_target" ]; then
+  sudo ln -sf "$resolv_target" "$MNT/etc/resolv.conf"
+elif [ -f "$MNT/etc/resolv.conf.ci_tmp" ]; then
+  sudo mv -f "$MNT/etc/resolv.conf.ci_tmp" "$MNT/etc/resolv.conf"
+fi
 sudo umount "$MNT/sys" "$MNT/proc" "$MNT/dev"
 
 # Hardening, UART console & per-board bootsplash
