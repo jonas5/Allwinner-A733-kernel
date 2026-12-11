@@ -34,7 +34,7 @@ Unified source tree and GitHub Actions CI builder for Allwinner A733 boards runn
 - **`boards/`** — Per-board DTBs, isolated `patches/{kernel,bsp}/`, `boot0_sdcard.fex`, `boot_package.fex`, TF-A `bl31.bin`, logos, Plymouth themes, firmware, and scripts (`aic8800-start.sh`, `sbc-onboarding`).
 - **`drivers/extra/`** — Out-of-tree kernel modules (`aic8800` SDIO & USB, hardened `dwmac-sun60iw2`, `maxio` PHY, `sunxi_reboot_fix`).
 - **`scripts/`** — Shared CI build & rootfs customization helpers (`ci-common.sh`, `ci-customize-image.sh`, `ci-build-arch.sh`).
-- **`.github/workflows/`** — Per-board Ubuntu/Debian workflows (`radxa-cubie-a7a.yml`, `radxa-cubie-a7s.yml`, `bananapi-m8.yml`, `orangepi-4-pro.yml`) and Arch Linux ARM (`archlinux.yml`).
+- **`.github/workflows/`** — Per-board Ubuntu/Debian workflows (`radxa-a7a.yml`, `radxa-a7s.yml`, `bananapi-m8.yml`, `orangepi-4-pro.yml`) and Arch Linux ARM (`archlinux.yml`).
 - **`docs/`** — Hardware references, handover notes, and [AIC8800 Wireless Driver Debug Logging](docs/AIC8800-DEBUG-LOGGING.md).
 
 ---
@@ -54,7 +54,7 @@ Unified source tree and GitHub Actions CI builder for Allwinner A733 boards runn
 
 ### Option 1: GitHub Actions CI
 Run any per-board workflow under **Actions** (`workflow_dispatch`):
-- **Ubuntu / Debian**: `radxa-cubie-a7a.yml`, `radxa-cubie-a7s.yml`, `bananapi-m8.yml`, `orangepi-4-pro.yml` (`noble`, `trixie`, `bookworm`; `minimal`, `server`, `desktop-xfce`)
+- **Ubuntu / Debian**: `radxa-a7a.yml`, `radxa-a7s.yml`, `bananapi-m8.yml`, `orangepi-4-pro.yml` (`noble`, `trixie`, `bookworm`; `minimal`, `server`, `desktop-xfce`)
 - **Arch Linux ARM**: `archlinux.yml` (`radxa-a7a`, `radxa-a7s`, `bananapi-m8`, `orangepi-4-pro`; `minimal`, `server`, `desktop-xfce`)
 
 ### Option 2: Compile U-Boot Mainline Framebuffer Locally
