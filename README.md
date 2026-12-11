@@ -1,5 +1,13 @@
 # Allwinner A733 (`sun60iw2`) Linux 6.18 Kernel, Mainline U-Boot & Image Builder
 
+> [!WARNING]
+> **EXPERIMENTAL BRANCH — UNDER TESTING ONLY (`Linux 7.4-rc6`)**  
+> This `linux-7.4-wip` branch is an **active experimental port** targeting mainline `v7.4-rc6` and is **for testing only — not for production use**.  
+> - **Compiles on `v7.4-rc6`:** Kernel `Image`, `dtbs`, Allwinner BSP drivers (`sunxi-drm`, `clk`, `pinctrl`, `sound`, `usb`, `stmmac`), `dwmac-sun60iw2.ko`, `maxio.ko`, `sunxi_reboot_fix.ko`, `aic8800_btlpm`.  
+> - **Work in progress:** `aic8800_fdrv` (`cfg80211_ops` 7.4 port), kernel patch rebases (`cedrus`, `mmc`, `tcpci`), and physical board boot validation.  
+> - For stable, validated images and **Linux `6.18.67` LTS**, switch back to the **`main`** branch.
+
+
 [![Radxa Cubie A7A](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/radxa-a7a.yml/badge.svg)](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/radxa-a7a.yml)
 [![Radxa Cubie A7S](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/radxa-a7s.yml/badge.svg)](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/radxa-a7s.yml)
 [![Banana Pi BPI-M8](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/bananapi-m8.yml/badge.svg)](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/bananapi-m8.yml)
