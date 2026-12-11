@@ -92,14 +92,18 @@ ci_install_board_dtb "$MNT" "$BOARD_DIR" "$DTB_NAME"
 [ -f "boards/${BOARD_DIR}/logo.bmp" ] && sudo cp -f "boards/${BOARD_DIR}/logo.bmp" "$MNT/boot/logo.bmp"
 
 ROOT_UUID=$(sudo blkid -s UUID -o value "${LOOP}p1" 2>/dev/null || true)
+ROOT_PARTUUID=$(sudo blkid -s PARTUUID -o value "${LOOP}p1" 2>/dev/null || true)
 ROOT_DEV="/dev/mmcblk0p1"
 [ -n "$ROOT_UUID" ] && ROOT_DEV="UUID=${ROOT_UUID}"
+# Arch boots directly without an initrd; the kernel natively parses PARTUUID= or /dev/mmcblk0p1, NOT UUID=
+KERNEL_ROOT="/dev/mmcblk0p1"
+[ -n "$ROOT_PARTUUID" ] && KERNEL_ROOT="PARTUUID=${ROOT_PARTUUID}"
 VMLINUX_BASE=$(basename "$VMLINUX_SRC")
 
 if [ "${BOARD_DIR}" = "radxa-a7s" ]; then
-  EXT_APPEND="root=${ROOT_DEV} rootwait earlycon=uart8250,mmio32,0x02500000 console=tty1 console=ttyS0,115200 loglevel=4 log_buf_len=4M cma=256M swiotlb=65536 cpuidle.off=1 nohz=off net.ifnames=0 regulator_ignore_unused clk_ignore_unused systemd.journald.forward_to_console=1 systemd.show_status=1 deferred_probe_timeout=5"
+  EXT_APPEND="root=${KERNEL_ROOT} rootwait earlycon=uart8250,mmio32,0x02500000 console=tty1 console=ttyS0,115200 loglevel=4 log_buf_len=4M cma=256M swiotlb=65536 cpuidle.off=1 nohz=off net.ifnames=0 regulator_ignore_unused clk_ignore_unused systemd.journald.forward_to_console=1 systemd.show_status=1 deferred_probe_timeout=5"
 else
-  EXT_APPEND="root=${ROOT_DEV} rootwait earlycon=uart8250,mmio32,0x02500000 console=ttyS0,115200 console=tty2 loglevel=0 quiet vt.global_cursor_default=0 cma=256M cpuidle.off=1 nohz=off net.ifnames=0 regulator_ignore_unused clk_ignore_unused"
+  EXT_APPEND="root=${KERNEL_ROOT} rootwait earlycon=uart8250,mmio32,0x02500000 console=ttyS0,115200 console=tty2 loglevel=0 quiet vt.global_cursor_default=0 cma=256M cpuidle.off=1 nohz=off net.ifnames=0 regulator_ignore_unused clk_ignore_unused"
 fi
 
 sudo mkdir -p "$MNT/boot/extlinux"
