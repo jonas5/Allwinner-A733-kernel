@@ -233,7 +233,7 @@ sudo chroot "$MNT" /bin/bash -c "
   set -e
   pacman-key --init
   pacman-key --populate archlinuxarm
-  pacman -Sy --noconfirm --needed ${ARCH_PKGS}
+  pacman -Syu --noconfirm --needed ${ARCH_PKGS}
   if [ \"${FLAVOUR}\" = \"server\" ] || [ \"${FLAVOUR}\" = \"desktop-xfce\" ]; then
     systemctl enable NetworkManager.service || true
   fi
