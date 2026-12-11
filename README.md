@@ -14,12 +14,12 @@
 [![Orange Pi 4 Pro](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/orangepi-4-pro.yml/badge.svg)](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/orangepi-4-pro.yml)
 [![Arch Linux ARM](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/archlinux.yml/badge.svg)](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/archlinux.yml)
 
-Unified source tree and GitHub Actions CI builder for Allwinner A733 boards running **Linux 6.18.67 (`sun60iw2`)** with our custom **mainline U-Boot 2026.01-rc1 HDMI/eDP framebuffer bootloader** (`u-boot-mainline-framebuffer/`).
+Unified source tree and GitHub Actions CI builder for Allwinner A733 boards running **Linux 7.4-rc6 (`sun60iw2`)** with our custom **mainline U-Boot 2026.01-rc1 HDMI/eDP framebuffer bootloader** (`u-boot-mainline-framebuffer/`).
 
 ## 🦝 Allwinner A733 AI Assistant ([raccoon.ing/assistant](https://raccoon.ing/assistant))
 
 > **New — Members-Only Engineering Assistant:**  
-> Query **2,177+ verified Allwinner A733 (`sun60iw2`) bring-up logs**, Linux `6.18.67` kernel patches, U-Boot device trees, USB-C DisplayPort fixes, and board troubleshooting across **Radxa Cubie A7S**, **Radxa Cubie A7A**, **Banana Pi BPI-M8**, and **Orange Pi 4 Pro**.  
+> Query **2,177+ verified Allwinner A733 (`sun60iw2`) bring-up logs**, Linux `7.4-rc6` kernel patches, U-Boot device trees, USB-C DisplayPort fixes, and board troubleshooting across **Radxa Cubie A7S**, **Radxa Cubie A7A**, **Banana Pi BPI-M8**, and **Orange Pi 4 Pro**.  
 > Paid membership directly funds ongoing Allwinner A733 open-source Linux & driver engineering.
 >
 > - 🚀 **[Launch A733 AI Assistant](https://raccoon.ing/assistant)**
@@ -51,7 +51,7 @@ If this project saves you time or helps your A733 board run better, consider sup
 
 ## Repository Layout
 
-- **`a733-allwinner-kernel/`** — Custom Linux `6.18.67-sun60iw2` BSP driver overrides (`bsp/drivers/drm/`, `bsp/drivers/phy/`) and kernel defconfig (`config/a733_linux6.18_defconfig`).
+- **`a733-allwinner-kernel/`** — Custom Linux `7.4-rc6-sun60iw2` BSP driver overrides (`bsp/drivers/drm/`, `bsp/drivers/phy/`) and kernel defconfig (`config/a733_linux7.4_defconfig`).
 - **`u-boot-mainline-framebuffer/`** — Custom U-Boot `2026.01-rc1` source tree with `sunxi-drm` HDMI/eDP splash & framebuffer support and per-board defconfigs (`radxa-cubie-a7a_defconfig`, `radxa-cubie-a7s_defconfig`, `bananapi-m8_defconfig`, `orangepi-4-pro_defconfig`).
 - **`boards/`** — Per-board DTBs, isolated `patches/{kernel,bsp}/`, `boot0_sdcard.fex`, `boot_package.fex`, TF-A `bl31.bin`, logos, Plymouth themes, firmware, and scripts (`aic8800-start.sh`, `sbc-onboarding`).
 - **`drivers/extra/`** — Out-of-tree kernel modules (`aic8800` SDIO & USB, hardened `dwmac-sun60iw2`, `maxio` PHY, `sunxi_reboot_fix`).
@@ -86,10 +86,10 @@ make ARCH=arm CROSS_COMPILE=aarch64-linux-gnu- radxa-cubie-a7a_defconfig
 make ARCH=arm CROSS_COMPILE=aarch64-linux-gnu- BL31=../boards/radxa-a7a/bootloader/mainline-uboot/bl31.bin -j$(nproc)
 ```
 
-### Option 3: Compile Linux 6.18 Kernel Locally
+### Option 3: Compile Linux 7.4 Kernel Locally
 ```bash
 # Copy a733-allwinner-kernel/bsp/drivers/*, boards/<board>/patches/{kernel,bsp}/*.patch,
-# and config/a733_linux6.18_defconfig into your linux-6.18.y tree
+# and config/a733_linux7.4_defconfig into your linux-7.4.y tree
 export BSP_TOP="$(pwd)/bsp/"
 export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- LOCALVERSION=""
 make -j$(nproc) Image

@@ -58,7 +58,7 @@ index 8a88ba9..7bbe247 100644
  	;;
 +
 +	next)
-+		# Mainline/stable 6.18.y kernel + Allwinner sun60iw2 BSP userspace drivers.
++		# Mainline 7.4.y / v7.4-rc6 kernel + Allwinner sun60iw2 BSP userspace drivers.
 +		# The BSP driver tree lives outside the kernel and is injected at kernel
 +		# config time (see custom_kernel_config below).
 +		if [[ $GITEE_SERVER == yes ]]; then
@@ -117,7 +117,7 @@ index 8a88ba9..7bbe247 100644
 +	printf '#define AW_BSP_VERSION "allwinner-bsp %s"\n' \
 +		"$(git -C "$bspdir" rev-parse --short HEAD 2>/dev/null || echo unknown)" > bsp/include/sunxi-autogen.h
 +
-+	# Apply fix-up patches that adapt the BSP snapshot to 6.18.y kernel APIs.
++	# Apply fix-up patches that adapt the BSP snapshot to 7.4.y kernel APIs.
 +	# These cannot live in KERNELPATCHDIR (sun60iw2-next): advanced_patch() runs
 +	# before this hook installs the BSP tree, so its changes would be wiped by
 +	# the rsync above.
@@ -151,7 +151,7 @@ index 8a88ba9..7bbe247 100644
  		version=$(grab_version "$LINUXSOURCEDIR")
 -		install -m 755 -d $SDCARD/lib/modules/$version-$BOARDFAMILY/extra
 -		install -m 644 ${SRC}/.tmp/gpu_modules_sun60iw2/pvrsrvkm.ko $SDCARD/lib/modules/$version-$BOARDFAMILY/extra
-+		# The 'next' (6.18) kernel ships the in-kernel etnaviv GPU driver instead
++		# The 'next' (7.4) kernel ships the in-kernel etnaviv GPU driver instead
 +		# of the out-of-tree BSP pvrsrvkm module.
 +		if [[ $BRANCH != next ]]; then
 +			install -m 755 -d $SDCARD/lib/modules/$version-$BOARDFAMILY/extra

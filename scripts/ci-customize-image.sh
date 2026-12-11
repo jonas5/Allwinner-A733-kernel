@@ -13,7 +13,7 @@ source "${SCRIPT_DIR}/ci-common.sh"
 
 RAW_IMG=$(find orangepi-build/output/ -type f -name "*.img" | head -n 1)
 test -n "$RAW_IMG"
-KVER_RAW=$(basename "$RAW_IMG" | grep -oP "linux\K6\.[0-9]+(\.[0-9]+)?" || echo "6.18")
+KVER_RAW=$(basename "$RAW_IMG" | grep -oP "linux\K[67]\.[0-9]+(\.[0-9]+)?" || echo "7.4")
 OUT_IMG="${IMG_PREFIX}_${RELEASE}_${FLAVOUR}_linux${KVER_RAW}.img"
 sudo mv "$RAW_IMG" "$OUT_IMG"
 

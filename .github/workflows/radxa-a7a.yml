@@ -72,7 +72,7 @@ jobs:
           make ARCH=arm CROSS_COMPILE=aarch64-linux-gnu- radxa-cubie-a7a_defconfig
           make ARCH=arm CROSS_COMPILE=aarch64-linux-gnu- BL31="$BL31_BIN" -j$(nproc)
 
-      - name: Build Radxa Cubie A7A Linux 6.18 Image
+      - name: Build Radxa Cubie A7A Linux 7.4 Image
         run: |
           git -C orangepi-build apply ../patch/orangepi-build.patch || true
           rm -rf orangepi-build/external/patch/kernel/sun60iw2-next orangepi-build/external/patch/kernel/sun60iw2-next-bsp
@@ -131,7 +131,7 @@ jobs:
           name: Radxa Cubie A7A (${{ inputs.release || 'trixie' }} ${{ inputs.flavour || 'minimal' }})
           tag_name: ${{ inputs.tag_name || format('radxa-cubie-a7a-{0}-{1}', (inputs.release || 'trixie'), (inputs.flavour || 'minimal')) }}
           body: |
-            ## Radxa Cubie A7A (${{ inputs.release || 'trixie' }} ${{ inputs.flavour || 'minimal' }}) — Linux 6.18.67
+            ## Radxa Cubie A7A (${{ inputs.release || 'trixie' }} ${{ inputs.flavour || 'minimal' }}) — Linux 7.4-rc6
 
             ### Default Login
             - **Username:** `radxa`
@@ -140,18 +140,18 @@ jobs:
 
             ### Download & Verify
             ```bash
-            wget https://github.com/jonas5/Allwinner-A733-kernel/releases/download/${{ inputs.tag_name || format('radxa-cubie-a7a-{0}-{1}', (inputs.release || 'trixie'), (inputs.flavour || 'minimal')) }}/Radxa-Cubie-A7A_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux6.18.67.img.xz
-            wget https://github.com/jonas5/Allwinner-A733-kernel/releases/download/${{ inputs.tag_name || format('radxa-cubie-a7a-{0}-{1}', (inputs.release || 'trixie'), (inputs.flavour || 'minimal')) }}/Radxa-Cubie-A7A_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux6.18.67.img.xz.sha256
-            sha256sum -c Radxa-Cubie-A7A_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux6.18.67.img.xz.sha256
+            wget https://github.com/jonas5/Allwinner-A733-kernel/releases/download/${{ inputs.tag_name || format('radxa-cubie-a7a-{0}-{1}', (inputs.release || 'trixie'), (inputs.flavour || 'minimal')) }}/Radxa-Cubie-A7A_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux7.4.img.xz
+            wget https://github.com/jonas5/Allwinner-A733-kernel/releases/download/${{ inputs.tag_name || format('radxa-cubie-a7a-{0}-{1}', (inputs.release || 'trixie'), (inputs.flavour || 'minimal')) }}/Radxa-Cubie-A7A_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux7.4.img.xz.sha256
+            sha256sum -c Radxa-Cubie-A7A_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux7.4.img.xz.sha256
             ```
 
             ### Write to microSD / eMMC
             Replace `/dev/sdX` with your target block device (check with `lsblk` first):
             ```bash
-            xzcat Radxa-Cubie-A7A_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux6.18.67.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
+            xzcat Radxa-Cubie-A7A_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux7.4.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
             sync
             ```
-            *(Or flash `Radxa-Cubie-A7A_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux6.18.67.img.xz` directly with **Raspberry Pi Imager** / **balenaEtcher**.)*
+            *(Or flash `Radxa-Cubie-A7A_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux7.4.img.xz` directly with **Raspberry Pi Imager** / **balenaEtcher**.)*
           files: |
             *.img.xz
             *.img.xz.sha256
