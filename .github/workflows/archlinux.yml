@@ -17,6 +17,16 @@ on:
           - radxa-a7s
           - bananapi-m8
           - orangepi-4-pro
+      flavour:
+        description: "Flavour / Edition"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - minimal
+          - server
+          - desktop-xfce
       tag_name:
         description: "Release tag (auto-generated per board if empty)"
         required: false
@@ -35,6 +45,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       boards: ${{ steps.set-matrix.outputs.boards }}
+      flavours: ${{ steps.set-matrix.outputs.flavours }}
     steps:
       - id: set-matrix
         run: |
@@ -43,15 +54,21 @@ jobs:
           else
             echo 'boards=["${{ inputs.board }}"]' >> "$GITHUB_OUTPUT"
           fi
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.flavour || 'all' }}" = "all" ]; then
+            echo 'flavours=["minimal","server","desktop-xfce"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'flavours=["${{ inputs.flavour }}"]' >> "$GITHUB_OUTPUT"
+          fi
 
   build-archlinux:
     needs: prepare-matrix
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 2
       matrix:
         board: ${{ fromJson(needs.prepare-matrix.outputs.boards) }}
-    name: Build Arch Linux ARM (${{ matrix.board }})
+        flavour: ${{ fromJson(needs.prepare-matrix.outputs.flavours) }}
+    name: Build Arch Linux ARM (${{ matrix.board }} - ${{ matrix.flavour }})
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
@@ -109,7 +126,7 @@ jobs:
             bison flex bc libssl-dev libncurses-dev libelf-dev \
             libarchive-tools u-boot-tools rsync cpio kmod parted dosfstools fdisk \
             xz-utils curl wget zstd pigz python3 device-tree-compiler dialog \
-            lzop libyaml-dev pkg-config swig python3-dev
+            lzop libyaml-dev pkg-config swig python3-dev qemu-user-static
 
       - name: Clone base harness
         run: |
@@ -144,21 +161,22 @@ jobs:
           sudo cp -f "$ARCH_UBOOT_TMP"/linux-u-boot-next-*.deb output/debs/u-boot/
           rm -rf "$ARCH_UBOOT_TMP"
 
-      - name: Build Arch Linux ARM Image for ${{ steps.boardcfg.outputs.name }}
+      - name: Build Arch Linux ARM Image for ${{ steps.boardcfg.outputs.name }} (${{ matrix.flavour }})
         env:
           BOARD_DIR: ${{ steps.boardcfg.outputs.dir }}
           BOARD_NAME: ${{ steps.boardcfg.outputs.name }}
           BOARD_HOST: ${{ steps.boardcfg.outputs.host }}
           DTB_NAME: ${{ steps.boardcfg.outputs.dtb }}
           IMG_PREFIX: ${{ steps.boardcfg.outputs.prefix }}
+          FLAVOUR: ${{ matrix.flavour }}
         run: bash ./scripts/ci-build-arch-image.sh
 
-      - name: Publish Arch Linux ARM Release for ${{ steps.boardcfg.outputs.name }}
+      - name: Publish Arch Linux ARM Release for ${{ steps.boardcfg.outputs.name }} (${{ matrix.flavour }})
         if: ${{ github.event_name == 'schedule' || inputs.publish_release }}
         uses: softprops/action-gh-release@v2
         with:
-          name: ${{ steps.boardcfg.outputs.name }} (Arch Linux ARM Latest)
-          tag_name: ${{ inputs.tag_name || format('{0}-archlinux-latest', matrix.board) }}
+          name: ${{ steps.boardcfg.outputs.name }} (Arch Linux ARM ${{ matrix.flavour }})
+          tag_name: ${{ inputs.tag_name || (matrix.flavour == 'minimal' && format('{0}-archlinux-latest', matrix.board) || format('{0}-archlinux-{1}', matrix.board, matrix.flavour)) }}
           files: |
             *.img.xz
             *.img.xz.sha256

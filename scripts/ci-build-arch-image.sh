@@ -2,6 +2,7 @@
 set -euo pipefail
 
 : "${BOARD_DIR:?}" "${BOARD_NAME:?}" "${BOARD_HOST:?}" "${DTB_NAME:?}" "${IMG_PREFIX:?}"
+FLAVOUR="${FLAVOUR:-minimal}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/ci-common.sh"
@@ -43,9 +44,15 @@ if [ ! -f "$ARCH_TAR" ]; then
   curl -fL --retry 3 -o "$ARCH_TAR" "http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz"
 fi
 
-OUT_IMG="${IMG_PREFIX}_archlinux_latest_linux${KVER_RAW}.img"
+if [ "$FLAVOUR" = "minimal" ]; then
+  OUT_IMG="${IMG_PREFIX}_archlinux_latest_linux${KVER_RAW}.img"
+else
+  OUT_IMG="${IMG_PREFIX}_archlinux_${FLAVOUR}_linux${KVER_RAW}.img"
+fi
+IMG_SIZE_MB="4800M"
+[ "$FLAVOUR" = "desktop-xfce" ] && IMG_SIZE_MB="7200M"
 rm -f "$OUT_IMG"
-truncate -s 4800M "$OUT_IMG"
+truncate -s "$IMG_SIZE_MB" "$OUT_IMG"
 parted -s "$OUT_IMG" mklabel msdos
 parted -s "$OUT_IMG" mkpart primary ext4 65536s 100%
 parted -s "$OUT_IMG" set 1 boot on
@@ -192,6 +199,41 @@ Name=eth0 end0 en*
 DHCP=yes
 NET_EOF
 
+# Install flavour packages (minimal / server / desktop-xfce) via chroot
+echo "[*] Provisioning Arch Linux ARM (${FLAVOUR}) packages..."
+sudo cp -f /usr/bin/qemu-aarch64-static "$MNT/usr/bin/" 2>/dev/null || true
+sudo mount --bind /dev "$MNT/dev"
+sudo mount -t proc proc "$MNT/proc"
+sudo mount -t sysfs sys "$MNT/sys"
+sudo cp -f /etc/resolv.conf "$MNT/etc/resolv.conf.ci_tmp" 2>/dev/null || true
+echo "nameserver 1.1.1.1" | sudo tee "$MNT/etc/resolv.conf" >/dev/null
+
+ARCH_PKGS="wpa_supplicant iw sudo"
+if [ "$FLAVOUR" = "server" ] || [ "$FLAVOUR" = "desktop-xfce" ]; then
+  ARCH_PKGS="${ARCH_PKGS} networkmanager htop curl wget git tmux vim usbutils pciutils ethtool iperf3"
+fi
+if [ "$FLAVOUR" = "desktop-xfce" ]; then
+  ARCH_PKGS="${ARCH_PKGS} xorg-server xorg-xinit xf86-video-fbdev xfce4 xfce4-goodies lightdm lightdm-gtk-greeter network-manager-applet gvfs pulseaudio pavucontrol mesa ttf-dejavu"
+fi
+
+sudo chroot "$MNT" /bin/bash -c "
+  set -e
+  pacman-key --init
+  pacman-key --populate archlinuxarm
+  pacman -Sy --noconfirm --needed ${ARCH_PKGS}
+  if [ \"${FLAVOUR}\" = \"server\" ] || [ \"${FLAVOUR}\" = \"desktop-xfce\" ]; then
+    systemctl enable NetworkManager.service || true
+  fi
+  if [ \"${FLAVOUR}\" = \"desktop-xfce\" ]; then
+    systemctl enable lightdm.service || true
+  fi
+  pacman -Scc --noconfirm || true
+"
+
+sudo rm -f "$MNT/etc/resolv.conf"
+[ -f "$MNT/etc/resolv.conf.ci_tmp" ] && sudo mv -f "$MNT/etc/resolv.conf.ci_tmp" "$MNT/etc/resolv.conf"
+sudo umount "$MNT/sys" "$MNT/proc" "$MNT/dev"
+
 # Hardening, UART console & per-board bootsplash
 ci_install_common_hardening "$MNT"
 ci_configure_uart_and_splash "$MNT" "$BOARD_DIR" "$BOARD_NAME" "alarm"
@@ -240,7 +282,11 @@ sudo ln -sf /dev/null "$MNT/etc/systemd/system/fstrim.timer" 2>/dev/null || true
 sudo ln -sf /dev/null "$MNT/etc/systemd/system/fstrim.service" 2>/dev/null || true
 
 # Export kernel modules tarball & debs
-MOD_TAR="${IMG_PREFIX}_archlinux_latest_linux${KVER_RAW}-modules.tar.xz"
+if [ "$FLAVOUR" = "minimal" ]; then
+  MOD_TAR="${IMG_PREFIX}_archlinux_latest_linux${KVER_RAW}-modules.tar.xz"
+else
+  MOD_TAR="${IMG_PREFIX}_archlinux_${FLAVOUR}_linux${KVER_RAW}-modules.tar.xz"
+fi
 sudo tar -C "$MNT/lib/modules" -cJf "$MOD_TAR" .
 sudo chown "$(id -u):$(id -g)" "$MOD_TAR"
 sha256sum "$MOD_TAR" > "${MOD_TAR}.sha256"
