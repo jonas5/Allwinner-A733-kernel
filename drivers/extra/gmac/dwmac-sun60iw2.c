@@ -320,26 +320,26 @@ static void sunxi_dwmac_hw_exit(struct sunxi_dwmac *chip)
 	writel(0, chip->syscfg_base);
 }
 
-static int sunxi_dwmac_init(struct platform_device *pdev, void *priv)
+static int sunxi_dwmac_init(struct device *dev, void *priv)
 {
 	struct sunxi_dwmac *chip = priv;
 	int ret;
 
 	ret = sunxi_dwmac_power_on(chip);
 	if (ret) {
-		dev_err(&pdev->dev, "Power on dwmac failed\n");
+		dev_err(dev, "Power on dwmac failed\n");
 		return ret;
 	}
 
 	ret = sunxi_dwmac_clk_init(chip);
 	if (ret) {
-		dev_err(&pdev->dev, "Clk init dwmac failed\n");
+		dev_err(dev, "Clk init dwmac failed\n");
 		goto err_clk;
 	}
 
 	ret = sunxi_dwmac_hw_init(chip);
 	if (ret)
-		dev_warn(&pdev->dev, "Hw init dwmac failed\n");
+		dev_warn(dev, "Hw init dwmac failed\n");
 
 	return 0;
 
@@ -348,7 +348,7 @@ err_clk:
 	return ret;
 }
 
-static void sunxi_dwmac_exit(struct platform_device *pdev, void *priv)
+static void sunxi_dwmac_exit(struct device *dev, void *priv)
 {
 	struct sunxi_dwmac *chip = priv;
 

@@ -66,10 +66,9 @@ index 8a88ba9..7bbe247 100644
 +		elif [[ $MAINLINE_MIRROR == google ]]; then
 +			KERNELSOURCE="https://kernel.googlesource.com/pub/scm/linux/kernel/git/stable/linux-stable.git"
 +		else
-+			KERNELSOURCE="https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git"
++			KERNELSOURCE="https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git"
 +		fi
-+
-+		KERNELBRANCH="branch:linux-6.18.y"
++		KERNELBRANCH="tag:v7.4-rc6"
 +		KERNEL_USE_GCC='> 8.0'
 +		LINUXCONFIG="linux-sun60iw2-next"
 +

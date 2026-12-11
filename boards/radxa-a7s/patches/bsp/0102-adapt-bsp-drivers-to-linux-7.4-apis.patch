@@ -1,0 +1,2451 @@
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/bus/sunxi-nsi.c /tmp/bsp_new/bsp/drivers/bus/sunxi-nsi.c
+--- a/bsp/drivers/bus/sunxi-nsi.c	2026-12-11 23:35:29.694004810 +0000
++++ b/bsp/drivers/bus/sunxi-nsi.c	2026-12-11 23:39:14.733088774 +0000
+@@ -1808,7 +1808,7 @@
+ 
+ 	while (*buf == ' ') /* find the first unblank character */
+ 		buf++;
+-	strncpy(buffer, buf, strlen(buf));
++	strscpy(buffer, buf, strlen(buf));
+ 
+ 	pbufi = buffer;
+ 	while (*pbufi != ' ') /* find the first argument */
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/clk/sunxi-ng/ccu-ddr.c /tmp/bsp_new/bsp/drivers/clk/sunxi-ng/ccu-ddr.c
+--- a/bsp/drivers/clk/sunxi-ng/ccu-ddr.c	2026-12-11 23:35:29.694004810 +0000
++++ b/bsp/drivers/clk/sunxi-ng/ccu-ddr.c	2026-12-11 23:39:14.741088883 +0000
+@@ -179,9 +179,17 @@
+ 	return 0;
+ }
+ 
++
++static int sunxi_ddr_clk_determine_rate(struct clk_hw *hw, struct clk_rate_request *req)
++{
++	unsigned long rate = sunxi_ddr_clk_round_rate(hw, req->rate, &req->best_parent_rate);
++	req->rate = rate;
++	return 0;
++}
++
+ const struct clk_ops sunxi_ddrclk_ops = {
+ 	.recalc_rate = sunxi_ddr_clk_recalc_rate,
+-	.round_rate = sunxi_ddr_clk_round_rate,
++	.determine_rate = sunxi_ddr_clk_determine_rate,
+ 	.set_rate = sunxi_ddr_clk_set_rate,
+ };
+ 
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/clk/sunxi-ng/ccu_div.c /tmp/bsp_new/bsp/drivers/clk/sunxi-ng/ccu_div.c
+--- a/bsp/drivers/clk/sunxi-ng/ccu_div.c	2026-12-11 23:35:29.702004919 +0000
++++ b/bsp/drivers/clk/sunxi-ng/ccu_div.c	2026-12-11 23:39:14.741088883 +0000
+@@ -22,10 +22,19 @@
+ 	if (cd->common.features & CCU_FEATURE_FIXED_POSTDIV)
+ 		rate *= cd->fixed_post_div;
+ 
+-	rate = divider_round_rate_parent(&cd->common.hw, parent,
+-					 rate, parent_rate,
+-					 cd->div.table, cd->div.width,
+-					 cd->div.flags);
++	{
++		struct clk_rate_request req = {
++			.rate = rate,
++			.best_parent_hw = parent,
++			.best_parent_rate = parent_rate ? *parent_rate : 0,
++		};
++		divider_determine_rate(&cd->common.hw, &req,
++				       cd->div.table, cd->div.width,
++				       cd->div.flags);
++		rate = req.rate;
++		if (parent_rate)
++			*parent_rate = req.best_parent_rate;
++	}
+ 
+ 	if (cd->common.features & CCU_FEATURE_FIXED_POSTDIV)
+ 		rate /= cd->fixed_post_div;
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/clk/sunxi-ng/ccu_gate.c /tmp/bsp_new/bsp/drivers/clk/sunxi-ng/ccu_gate.c
+--- a/bsp/drivers/clk/sunxi-ng/ccu_gate.c	2026-12-11 23:35:29.702004919 +0000
++++ b/bsp/drivers/clk/sunxi-ng/ccu_gate.c	2026-12-11 23:39:14.741088883 +0000
+@@ -326,11 +326,19 @@
+ 	return 0;
+ }
+ 
++
++static int ccu_gate_determine_rate(struct clk_hw *hw, struct clk_rate_request *req)
++{
++	unsigned long rate = ccu_gate_round_rate(hw, req->rate, &req->best_parent_rate);
++	req->rate = rate;
++	return 0;
++}
++
+ const struct clk_ops ccu_gate_ops = {
+ 	.disable	= ccu_gate_disable,
+ 	.enable		= ccu_gate_enable,
+ 	.is_enabled	= ccu_gate_is_enabled,
+-	.round_rate	= ccu_gate_round_rate,
++	.determine_rate = ccu_gate_determine_rate,
+ 	.set_rate	= ccu_gate_set_rate,
+ 	.recalc_rate	= ccu_gate_recalc_rate,
+ 	.init		= ccu_gate_init,
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/clk/sunxi-ng/ccu_nk.c /tmp/bsp_new/bsp/drivers/clk/sunxi-ng/ccu_nk.c
+--- a/bsp/drivers/clk/sunxi-ng/ccu_nk.c	2026-12-11 23:35:29.706004974 +0000
++++ b/bsp/drivers/clk/sunxi-ng/ccu_nk.c	2026-12-11 23:39:14.741088883 +0000
+@@ -176,13 +176,21 @@
+ 	return 0;
+ }
+ 
++
++static int ccu_nk_determine_rate(struct clk_hw *hw, struct clk_rate_request *req)
++{
++	unsigned long rate = ccu_nk_round_rate(hw, req->rate, &req->best_parent_rate);
++	req->rate = rate;
++	return 0;
++}
++
+ const struct clk_ops ccu_nk_ops = {
+ 	.disable	= ccu_nk_disable,
+ 	.enable		= ccu_nk_enable,
+ 	.is_enabled	= ccu_nk_is_enabled,
+ 
+ 	.recalc_rate	= ccu_nk_recalc_rate,
+-	.round_rate	= ccu_nk_round_rate,
++	.determine_rate = ccu_nk_determine_rate,
+ 	.set_rate	= ccu_nk_set_rate,
+ 	.init		= ccu_nk_init,
+ };
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/clk/sunxi-ng/ccu_nkmp.c /tmp/bsp_new/bsp/drivers/clk/sunxi-ng/ccu_nkmp.c
+--- a/bsp/drivers/clk/sunxi-ng/ccu_nkmp.c	2026-12-11 23:35:29.706004974 +0000
++++ b/bsp/drivers/clk/sunxi-ng/ccu_nkmp.c	2026-12-11 23:39:14.741088883 +0000
+@@ -319,13 +319,21 @@
+ 	return 0;
+ }
+ 
++
++static int ccu_nkmp_determine_rate(struct clk_hw *hw, struct clk_rate_request *req)
++{
++	unsigned long rate = ccu_nkmp_round_rate(hw, req->rate, &req->best_parent_rate);
++	req->rate = rate;
++	return 0;
++}
++
+ const struct clk_ops ccu_nkmp_ops = {
+ 	.disable	= ccu_nkmp_disable,
+ 	.enable		= ccu_nkmp_enable,
+ 	.is_enabled	= ccu_nkmp_is_enabled,
+ 
+ 	.recalc_rate	= ccu_nkmp_recalc_rate,
+-	.round_rate	= ccu_nkmp_round_rate,
++	.determine_rate = ccu_nkmp_determine_rate,
+ 	.set_rate	= ccu_nkmp_set_rate,
+ 	.init		= ccu_nkmp_init,
+ };
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/clk/sunxi-ng/ccu_nm.c /tmp/bsp_new/bsp/drivers/clk/sunxi-ng/ccu_nm.c
+--- a/bsp/drivers/clk/sunxi-ng/ccu_nm.c	2026-12-11 23:35:29.706004974 +0000
++++ b/bsp/drivers/clk/sunxi-ng/ccu_nm.c	2026-12-11 23:39:14.741088883 +0000
+@@ -344,13 +344,21 @@
+ 	return 0;
+ }
+ 
++
++static int ccu_nm_determine_rate(struct clk_hw *hw, struct clk_rate_request *req)
++{
++	unsigned long rate = ccu_nm_round_rate(hw, req->rate, &req->best_parent_rate);
++	req->rate = rate;
++	return 0;
++}
++
+ const struct clk_ops ccu_nm_ops = {
+ 	.disable	= ccu_nm_disable,
+ 	.enable		= ccu_nm_enable,
+ 	.is_enabled	= ccu_nm_is_enabled,
+ 
+ 	.recalc_rate	= ccu_nm_recalc_rate,
+-	.round_rate	= ccu_nm_round_rate,
++	.determine_rate = ccu_nm_determine_rate,
+ 	.set_rate	= ccu_nm_set_rate,
+ 	.init		= ccu_nm_init,
+ };
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/cpufreq/sun50i-cpufreq-nvmem.c /tmp/bsp_new/bsp/drivers/cpufreq/sun50i-cpufreq-nvmem.c
+--- a/bsp/drivers/cpufreq/sun50i-cpufreq-nvmem.c	2026-12-11 23:35:29.706004974 +0000
++++ b/bsp/drivers/cpufreq/sun50i-cpufreq-nvmem.c	2026-12-11 23:42:49.224022457 +0000
+@@ -380,7 +380,7 @@
+ 	}
+ 
+ 	if (vf_ver)
+-		strncpy(ver_data.vf_ver, vf_ver, strlen(vf_ver));
++		strscpy(ver_data.vf_ver, vf_ver, strlen(vf_ver));
+ 
+ 	return ret;
+ }
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/devfreq/sun55iw3-devfreq.c /tmp/bsp_new/bsp/drivers/devfreq/sun55iw3-devfreq.c
+--- a/bsp/drivers/devfreq/sun55iw3-devfreq.c	2026-12-11 23:35:29.706004974 +0000
++++ b/bsp/drivers/devfreq/sun55iw3-devfreq.c	2026-12-11 23:43:31.076594420 +0000
+@@ -1,3 +1,4 @@
++#include <linux/devfreq-governor.h>
+ /* SPDX-License-Identifier: GPL-2.0-or-later */
+ /* Copyright(c) 2020 - 2023 Allwinner Technology Co.,Ltd. All rights reserved. */
+ /*
+@@ -32,7 +33,6 @@
+ #include <linux/time.h>
+ #include <linux/version.h>
+ #include <linux/cpufreq.h>
+-#include <../drivers/devfreq/governor.h>
+ //#include "../crashdump/sunxi-crashdump.h"
+ 
+ #if IS_ENABLED(CONFIG_ARCH_SUN65IW1)
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/panel/panel-dsi.c /tmp/bsp_new/bsp/drivers/drm/panel/panel-dsi.c
+--- a/bsp/drivers/drm/panel/panel-dsi.c	2026-12-11 23:51:34.891199257 +0000
++++ b/bsp/drivers/drm/panel/panel-dsi.c	2026-12-11 23:42:49.232022566 +0000
+@@ -19,6 +19,7 @@
+ #include <video/videomode.h>
+ 
+ #include <drm/drm_panel.h>
++#include <drm/drm_of.h>
+ #include <drm/drm_print.h>
+ #include <drm/drm_connector.h>
+ #include <drm/drm_modes.h>
+@@ -507,7 +508,7 @@
+ 	char *gpio_name = NULL;
+ 	int ret, i;
+ 
+-	ret = of_drm_get_panel_orientation(np, &dsi_panel->orientation);
++	ret = drm_of_get_panel_orientation(np, &dsi_panel->orientation);
+ 	if (ret < 0) {
+ 		dsi_panel->orientation = DRM_MODE_PANEL_ORIENTATION_NORMAL;
+ 	}
+@@ -849,9 +850,9 @@
+ 	int ret;
+ 
+ 	DRM_WARN("[DSI-PANEL] panel_dsi_probe start\n");
+-	dsi_panel = devm_kzalloc(dev, sizeof(*dsi_panel), GFP_KERNEL);
+-	if (!dsi_panel)
+-		return -ENOMEM;
++	dsi_panel = devm_drm_panel_alloc(dev, struct panel_dsi, panel, &panel_dsi_funcs, DRM_MODE_CONNECTOR_DSI);
++	if (IS_ERR(dsi_panel))
++		return PTR_ERR(dsi_panel);
+ 
+ 	dsi_panel->funcs = devm_kzalloc(dev, sizeof(*dsi_panel->funcs), GFP_KERNEL);
+ 	if (!dsi_panel->funcs)
+@@ -912,8 +913,6 @@
+ 
+ 	dsi->dsc = dsi_panel->desc->dsc;
+ 	/* Register the panel. */
+-	drm_panel_init(&dsi_panel->panel, dev, &panel_dsi_funcs,
+-			DRM_MODE_CONNECTOR_DSI);
+ 
+ 	/* Give the dev of panel-dsi to virtual-panel to obtain backlight,
+ 	 * After obtaining it, restore the dev of virtual-panel.
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/phy/sunxi_dsi_combophy.c /tmp/bsp_new/bsp/drivers/drm/phy/sunxi_dsi_combophy.c
+--- a/bsp/drivers/drm/phy/sunxi_dsi_combophy.c	2026-12-11 23:51:34.891199257 +0000
++++ b/bsp/drivers/drm/phy/sunxi_dsi_combophy.c	2026-12-11 23:39:14.741088883 +0000
+@@ -157,11 +157,19 @@
+ 
+ 	displl_clk_disable(&nm->common.dphy_lcd);
+ }
++
++static int sunxi_displl_clk_determine_rate(struct clk_hw *hw, struct clk_rate_request *req)
++{
++	unsigned long rate = sunxi_displl_clk_round_rate(hw, req->rate, &req->best_parent_rate);
++	req->rate = rate;
++	return 0;
++}
++
+ const struct clk_ops sunxi_displl_clk_ops = {
+ 	.enable		= sunxi_displl_clk_enable,
+ 	.disable	= sunxi_displl_clk_disable,
+ 	.recalc_rate	= sunxi_displl_clk_recalc_rate,
+-	.round_rate	= sunxi_displl_clk_round_rate,
++	.determine_rate = sunxi_displl_clk_determine_rate,
+ 	.set_rate	= sunxi_displl_clk_set_rate,
+ };
+ 
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_device/hardware/lowlevel_de/sunxi_de.c /tmp/bsp_new/bsp/drivers/drm/sunxi_device/hardware/lowlevel_de/sunxi_de.c
+--- a/bsp/drivers/drm/sunxi_device/hardware/lowlevel_de/sunxi_de.c	2026-12-11 23:51:34.911199530 +0000
++++ b/bsp/drivers/drm/sunxi_device/hardware/lowlevel_de/sunxi_de.c	2026-12-11 23:43:31.076594420 +0000
+@@ -1,3 +1,5 @@
++#include <linux/seq_file.h>
++#include <linux/devfreq-governor.h>
+ /* SPDX-License-Identifier: GPL-2.0-or-later */
+ /* Copyright(c) 2020 - 2023 Allwinner Technology Co.,Ltd. All rights reserved. */
+ /* sunxi_de_v35x.c
+@@ -31,7 +33,6 @@
+ #include <drm/drm_vblank.h>
+ #include <linux/proc_fs.h>
+ #if defined(CONFIG_PM_DEVFREQ)
+-#include <../drivers/devfreq/governor.h>
+ #include <linux/devfreq.h>
+ #endif
+ #include <linux/pm_opp.h>
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_device/hardware/lowlevel_edp/trilinear_dp14/trilinear_dp14.c /tmp/bsp_new/bsp/drivers/drm/sunxi_device/hardware/lowlevel_edp/trilinear_dp14/trilinear_dp14.c
+--- a/bsp/drivers/drm/sunxi_device/hardware/lowlevel_edp/trilinear_dp14/trilinear_dp14.c	2026-12-11 23:51:34.915199584 +0000
++++ b/bsp/drivers/drm/sunxi_device/hardware/lowlevel_edp/trilinear_dp14/trilinear_dp14.c	2026-12-11 23:42:49.228022512 +0000
+@@ -15,7 +15,6 @@
+ #include <linux/pinctrl/consumer.h>
+ #include <linux/delay.h>
+ #include <linux/io.h>
+-#include <linux/of_gpio.h>
+ #include <linux/gpio.h>
+ #include <linux/moduleparam.h>
+ #include <linux/phy/phy.h>
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_crtc.c /tmp/bsp_new/bsp/drivers/drm/sunxi_drm_crtc.c
+--- a/bsp/drivers/drm/sunxi_drm_crtc.c	2026-12-11 23:51:34.923199694 +0000
++++ b/bsp/drivers/drm/sunxi_drm_crtc.c	2026-12-11 23:44:02.761027340 +0000
+@@ -537,7 +537,7 @@
+ 	struct display_channel_state *old_cstate = to_display_channel_state(old_state);
+ #else
+ static void sunxi_plane_atomic_update(struct drm_plane *plane,
+-				      struct drm_atomic_state *state)
++				      struct drm_atomic_commit *state)
+ 
+ {
+ 	struct drm_plane_state *old_state = drm_atomic_get_old_plane_state(state, plane);
+@@ -667,13 +667,13 @@
+ 
+ 
+ static int sunxi_plane_atomic_async_check(struct drm_plane *plane,
+-					struct drm_atomic_state *state, bool flip)
++					struct drm_atomic_commit *state, bool flip)
+ {
+ 	return 0;
+ }
+ 
+ static void sunxi_plane_atomic_async_update(struct drm_plane *plane,
+-					  struct drm_atomic_state *state)
++					  struct drm_atomic_commit *state)
+ {
+ 	struct drm_plane_state *new_state = drm_atomic_get_new_plane_state(state,
+ 									   plane);
+@@ -1003,27 +1003,20 @@
+ 	kfree(cstate);
+ }
+ 
+-static void sunxi_atomic_plane_reset(struct drm_plane *plane)
++static struct drm_plane_state *sunxi_atomic_plane_create_state(struct drm_plane *plane)
+ {
+ 	struct display_channel_state *state;
+ 	int i;
+ 
+-	if (plane->state) {
+-		state = to_display_channel_state(plane->state);
+-		sunxi_atomic_plane_destroy_state(plane, plane->state);
+-	} else {
+-		kfree(state);
+-	}
+ 	state = kzalloc(sizeof(*state), GFP_KERNEL);
+ 	if (!state) {
+ 		DRM_ERROR("%s fail, no mem\n", __FUNCTION__);
+-		return;
++		return NULL;
+ 	}
+ 
+ 	/* prepare for pqd */
+ 	state->frontend_blob = drm_property_create_blob(plane->dev, sizeof(struct de_frontend_data), NULL);
+ 
+-	__drm_atomic_helper_plane_reset(plane, &state->base);
+ 	for (i = 0; i < MAX_LAYER_NUM_PER_CHN - 1; i++) {
+ 		state->alpha[i] = DRM_BLEND_ALPHA_OPAQUE;
+ 		state->pixel_blend_mode[i] = DRM_MODE_BLEND_PREMULTI;
+@@ -1033,6 +1026,7 @@
+ 	state->color_range = DE_COLOR_RANGE_DEFAULT;
+ 	state->fake_layer0 = false;
+ 	state->layer_id = COMMIT_ALL_LAYER;
++	return &state->base;
+ }
+ 
+ static bool sunxi_plane_format_mod_supported(struct drm_plane *plane, u32 format, u64 modifier)
+@@ -1061,7 +1055,7 @@
+ 	.update_plane = drm_atomic_helper_update_plane,
+ 	.disable_plane = drm_atomic_helper_disable_plane,
+ 	.destroy = drm_plane_cleanup,
+-	.reset = sunxi_atomic_plane_reset,
++	.atomic_create_state = sunxi_atomic_plane_create_state,
+ 	.atomic_duplicate_state = sunxi_atomic_plane_duplicate_state,
+ 	.atomic_destroy_state = sunxi_atomic_plane_destroy_state,
+ 	.atomic_set_property = sunxi_atomic_plane_set_property,
+@@ -1764,13 +1758,13 @@
+ 	kfree(state);
+ }
+ 
+-static void sunxi_crtc_reset(struct drm_crtc *crtc)
++static struct drm_crtc_state *sunxi_crtc_create_state(struct drm_crtc *crtc)
+ {
+ 	struct sunxi_crtc_state *state = kzalloc(sizeof(*state), GFP_KERNEL);
+ 	struct sunxi_drm_crtc *scrtc = to_sunxi_crtc(crtc);
+ 
+-	if (crtc->state)
+-		sunxi_crtc_destroy_state(crtc, crtc->state);
++	if (!state)
++		return NULL;
+ 	state->px_fmt_space = DE_FORMAT_SPACE_RGB;
+ 	state->yuv_sampling = DE_YUV444;
+ 	state->eotf = DE_EOTF_BT709;
+@@ -1786,7 +1780,7 @@
+ 	/* prepare for pqd */
+ 	state->backend_blob = drm_property_create_blob(crtc->dev, sizeof(struct de_backend_data), NULL);
+ 
+-	__drm_atomic_helper_crtc_reset(crtc, &state->base);
++	return &state->base;
+ }
+ 
+ u64 sunxi_get_fpsraw_and_vblankcnt(struct drm_crtc *crtc)
+@@ -1866,7 +1860,7 @@
+ 
+ #else
+ static void sunxi_crtc_atomic_enable(struct drm_crtc *crtc,
+-				     struct drm_atomic_state *state)
++				     struct drm_atomic_commit *state)
+ #endif
+ {
+ 	//struct sunxi_drm_private *pri = to_sunxi_drm_private(crtc->dev);
+@@ -1954,7 +1948,7 @@
+ 
+ #else
+ static void sunxi_crtc_atomic_disable(struct drm_crtc *crtc,
+-				      struct drm_atomic_state *state)
++				      struct drm_atomic_commit *state)
+ #endif
+ 
+ {
+@@ -2006,7 +2000,7 @@
+ 
+ #else
+ static void sunxi_crtc_atomic_begin(struct drm_crtc *crtc,
+-			     struct drm_atomic_state *state)
++			     struct drm_atomic_commit *state)
+ #endif
+ {
+ 	struct sunxi_drm_crtc *scrtc = to_sunxi_crtc(crtc);
+@@ -2044,7 +2038,7 @@
+ 				    struct drm_crtc_state *old_state)
+ #else
+ static void sunxi_crtc_atomic_flush(struct drm_crtc *crtc,
+-				    struct drm_atomic_state *state)
++				    struct drm_atomic_commit *state)
+ #endif
+ {
+ 	struct sunxi_drm_crtc *scrtc = to_sunxi_crtc(crtc);
+@@ -2174,15 +2168,15 @@
+ 				      struct drm_crtc_state *state)
+ {
+ 	struct drm_crtc_state *crtc_state = state;
+-	struct drm_atomic_state *atomic_state = state->state;
++	struct drm_atomic_commit *atomic_state = state->state;
+ #else
+ 
+ static int sunxi_drm_crtc_atomic_check(struct drm_crtc *crtc,
+-				       struct drm_atomic_state *state)
++				       struct drm_atomic_commit *state)
+ {
+ 	struct drm_crtc_state *crtc_state =
+ 		drm_atomic_get_new_crtc_state(state, crtc);
+-	struct drm_atomic_state *atomic_state = state;
++	struct drm_atomic_commit *atomic_state = state;
+ #endif
+ 	struct sunxi_drm_crtc *scrtc = to_sunxi_crtc(crtc);
+ 	struct sunxi_crtc_state *scrtc_state = to_sunxi_crtc_state(crtc_state);
+@@ -2269,7 +2263,7 @@
+ 	.set_config = drm_atomic_helper_set_config,
+ 	.page_flip = drm_atomic_helper_page_flip,
+ 	.destroy = drm_crtc_cleanup,
+-	.reset = sunxi_crtc_reset,
++	.atomic_create_state = sunxi_crtc_create_state,
+ 	.atomic_print_state = sunxi_crtc_atomic_print_state,
+ 	.atomic_duplicate_state = sunxi_crtc_duplicate_state,
+ 	.atomic_destroy_state = sunxi_crtc_destroy_state,
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_drv.c /tmp/bsp_new/bsp/drivers/drm/sunxi_drm_drv.c
+--- a/bsp/drivers/drm/sunxi_drm_drv.c	2026-12-11 23:51:34.923199694 +0000
++++ b/bsp/drivers/drm/sunxi_drm_drv.c	2026-12-11 23:43:48.416831357 +0000
+@@ -1,3 +1,5 @@
++#include <linux/seq_file.h>
++#include <linux/of.h>
+ /* SPDX-License-Identifier: GPL-2.0-or-later */
+ /* Copyright(c) 2020 - 2023 Allwinner Technology Co.,Ltd. All rights reserved. */
+ /* sunxi_drm_drv.c
+@@ -16,7 +18,8 @@
+ #include <drm/drm_atomic_helper.h>
+ #include <drm/drm_crtc_helper.h>
+ #include <drm/drm_drv.h>
+-#include <drm/drm_fb_helper.h>
++#include <drm/drm_fbdev_dma.h>
++#include <drm/clients/drm_client_setup.h>
+ #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 19, 0)
+ #include <drm/drm_gem_cma_helper.h>
+ #else
+@@ -112,7 +115,7 @@
+ };
+ 
+ static int sunxi_drm_atomic_helper_commit(struct drm_device *dev,
+-			     struct drm_atomic_state *state,
++			     struct drm_atomic_commit *state,
+ 			     bool nonblock)
+ {
+ 	struct drm_connector *conn;
+@@ -175,7 +178,7 @@
+ 	.fb_create = drm_gem_fb_create,
+ };
+ 
+-static void sunxi_drm_atomic_helper_commit_tail(struct drm_atomic_state *old_state)
++static void sunxi_drm_atomic_helper_commit_tail(struct drm_atomic_commit *old_state)
+ 
+ {
+ 	struct drm_device *dev = old_state->dev;
+@@ -221,7 +224,7 @@
+ 
+ 	index++;
+ 	drm_connector_list_iter_begin(dev, &iter);
+-	drm_client_for_each_connector_iter(connector, &iter) {
++	drm_for_each_connector_iter(connector, &iter) {
+ 		if (connector->index == index)
+ 			break;
+ 	}
+@@ -575,7 +578,7 @@
+ {
+ 	struct sunxi_drm_private *pri = to_sunxi_drm_private(drm);
+ 	struct drm_modeset_acquire_ctx ctx;
+-	struct drm_atomic_state *state;
++	struct drm_atomic_commit *state;
+ 	struct drm_crtc_state *crtc_state;
+ 	struct drm_connector_state *new_conn_state;
+ 	struct drm_plane_state *plane_state;
+@@ -590,7 +593,7 @@
+ 	sunxi_drm_offline_mode_pre_init(drm);
+ 	sunxi_fbdev_init(drm, &channel);
+ 	drm_modeset_acquire_init(&ctx, 0);
+-	state = drm_atomic_state_alloc(drm);
++	state = drm_atomic_commit_alloc(drm);
+ 	if (!state) {
+ 		ret = -ENOMEM;
+ 		goto out_ctx;
+@@ -677,7 +680,7 @@
+ 	if (ret == -EDEADLK)
+ 		goto backoff;
+ 
+-	drm_atomic_state_put(state);
++	drm_atomic_commit_put(state);
+ out_ctx:
+ 	drm_modeset_drop_locks(&ctx);
+ 	drm_modeset_acquire_fini(&ctx);
+@@ -685,7 +688,7 @@
+ 	return ret;
+ 
+ backoff:
+-	drm_atomic_state_clear(state);
++	drm_atomic_commit_clear(state);
+ 	drm_modeset_backoff(&ctx);
+ 
+ 	goto retry;
+@@ -1209,7 +1212,7 @@
+ 
+ 	/* get all connector */
+ 	drm_connector_list_iter_begin(drm, &conn_iter);
+-	drm_client_for_each_connector_iter(connector, &conn_iter) {
++	drm_for_each_connector_iter(connector, &conn_iter) {
+ 		struct drm_connector **tmp;
+ 
+ 		tmp = krealloc(connectors, (connector_count + 1) * sizeof(*connectors), GFP_KERNEL);
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_dsi.c /tmp/bsp_new/bsp/drivers/drm/sunxi_drm_dsi.c
+--- a/bsp/drivers/drm/sunxi_drm_dsi.c	2026-12-11 23:51:34.927199748 +0000
++++ b/bsp/drivers/drm/sunxi_drm_dsi.c	2026-12-11 23:43:48.416831357 +0000
+@@ -34,7 +34,7 @@
+ #include <drm/drm_probe_helper.h>
+ #include <drm/drm_simple_kms_helper.h>
+ #include <drm/drm_property.h>
+-#include <drm/drm_fb_helper.h>
++#include <drm/clients/drm_fbdev_helper.h>
+ 
+ #include <drm/display/drm_dsc_helper.h>
+ 
+@@ -732,7 +732,7 @@
+ }
+ 
+ void sunxi_drm_dsi_encoder_atomic_enable(struct drm_encoder *encoder,
+-					struct drm_atomic_state *state)
++					struct drm_atomic_commit *state)
+ {
+ 	int ret, bpp, lcd_div;
+ 	struct drm_crtc *crtc = encoder->crtc;
+@@ -894,7 +894,7 @@
+ }
+ 
+ void sunxi_drm_dsi_encoder_atomic_disable(struct drm_encoder *encoder,
+-					struct drm_atomic_state *state)
++					struct drm_atomic_commit *state)
+ {
+ 	struct sunxi_drm_dsi *dsi = encoder_to_sunxi_drm_dsi(encoder);
+ 	struct sunxi_crtc_state *scrtc_state = to_sunxi_crtc_state(encoder->crtc->state);
+@@ -1601,6 +1601,9 @@
+ 	return ret;
+ }
+ 
++
++static const struct drm_encoder_funcs sunxi_simple_encoder_funcs = {
++};
+ static int sunxi_drm_dsi_bind(struct device *dev, struct device *master, void *data)
+ {
+ 	struct sunxi_drm_dsi *dsi = dev_get_drvdata(dev);
+@@ -1645,7 +1648,7 @@
+ 	}
+ 
+ 	drm_encoder_helper_add(&sdrm->encoder, &sunxi_dsi_encoder_helper_funcs);
+-	ret = drm_simple_encoder_init(drm, &sdrm->encoder, DRM_MODE_ENCODER_DSI);
++	ret = drm_encoder_init(drm, &sdrm->encoder, &sunxi_simple_encoder_funcs, DRM_MODE_ENCODER_DSI, NULL);
+ 	if (ret) {
+ 		DRM_ERROR("Couldn't initialise the encoder for tcon %d\n", tcon_id);
+ 		goto ERR_GROUP;
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_edp.c /tmp/bsp_new/bsp/drivers/drm/sunxi_drm_edp.c
+--- a/bsp/drivers/drm/sunxi_drm_edp.c	2026-12-11 23:51:34.927199748 +0000
++++ b/bsp/drivers/drm/sunxi_drm_edp.c	2026-12-11 23:43:48.420831411 +0000
+@@ -19,7 +19,6 @@
+ #include <linux/of_address.h>
+ #include <linux/of_device.h>
+ #include <linux/of_platform.h>
+-#include <linux/of_gpio.h>
+ #include <linux/regulator/consumer.h>
+ #include <linux/pinctrl/consumer.h>
+ #include <linux/reset.h>
+@@ -3443,7 +3442,7 @@
+ }
+ 
+ static void sunxi_edp_encoder_atomic_disable(struct drm_encoder *encoder,
+-				      struct drm_atomic_state *state)
++				      struct drm_atomic_commit *state)
+ {
+ 	struct sunxi_drm_edp *drm_edp = drm_encoder_to_sunxi_drm_edp(encoder);
+ 
+@@ -3463,7 +3462,7 @@
+ }
+ 
+ static void sunxi_edp_encoder_atomic_enable(struct drm_encoder *encoder,
+-				     struct drm_atomic_state *state)
++				     struct drm_atomic_commit *state)
+ {
+ 	struct drm_crtc *crtc = encoder->crtc;
+ 	struct sunxi_drm_edp *drm_edp = drm_encoder_to_sunxi_drm_edp(encoder);
+@@ -3651,13 +3650,16 @@
+ 	drm_object_attach_property(&connector->base, private->prop_color_depth, DISP_DATA_8BITS);
+ }
+ 
++
++static const struct drm_encoder_funcs sunxi_simple_encoder_funcs = {
++};
+ static int sunxi_edp_init_drm(struct sunxi_drm_edp *drm_edp)
+ {
+ 	int ret = RET_OK;
+ 	struct sunxi_drm_device *sdrm = &drm_edp->sdrm;
+ 
+ 	drm_encoder_helper_add(&sdrm->encoder, &sunxi_edp_encoder_helper_funcs);
+-	ret = drm_simple_encoder_init(sdrm->drm_dev, &sdrm->encoder, DRM_MODE_ENCODER_TMDS);
++	ret = drm_encoder_init(sdrm->drm_dev, &sdrm->encoder, &sunxi_simple_encoder_funcs, DRM_MODE_ENCODER_TMDS, NULL);
+ 	if (ret) {
+ 		DRM_ERROR("Couldn't initialise the encoder for tcon %d\n", drm_edp->sdrm.tcon_id);
+ 		return ret;
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_gem.c /tmp/bsp_new/bsp/drivers/drm/sunxi_drm_gem.c
+--- a/bsp/drivers/drm/sunxi_drm_gem.c	2026-12-11 23:51:34.927199748 +0000
++++ b/bsp/drivers/drm/sunxi_drm_gem.c	2026-12-11 23:42:49.224022457 +0000
+@@ -13,7 +13,8 @@
+ #include <linux/dma-buf.h>
+ #include <linux/dma-direction.h>
+ #include <drm/drm.h>
+-#include <drm/drm_fb_helper.h>
++#include <drm/drm_fbdev_dma.h>
++#include <drm/clients/drm_client_setup.h>
+ #include <drm/drm_gem.h>
+ #include <drm/drm_prime.h>
+ 
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_hdmi.c /tmp/bsp_new/bsp/drivers/drm/sunxi_drm_hdmi.c
+--- a/bsp/drivers/drm/sunxi_drm_hdmi.c	2026-12-11 23:51:34.927199748 +0000
++++ b/bsp/drivers/drm/sunxi_drm_hdmi.c	2026-12-11 23:43:48.420831411 +0000
+@@ -2436,7 +2436,7 @@
+  * drm sunxi hdmi encoder helper functions
+  ******************************************************************************/
+ static void _sunxi_drm_hdmi_disable(struct drm_encoder *encoder,
+-		struct drm_atomic_state *state)
++		struct drm_atomic_commit *state)
+ {
+ 	int ret = 0;
+ 	struct device *dev = NULL;
+@@ -2476,7 +2476,7 @@
+ }
+ 
+ static void _sunxi_drm_hdmi_enable(struct drm_encoder *encoder,
+-		struct drm_atomic_state *state)
++		struct drm_atomic_commit *state)
+ {
+ 	struct sunxi_drm_hdmi *hdmi = drm_encoder_to_hdmi(encoder);
+ 	struct drm_crtc *crtc = encoder->crtc;
+@@ -3334,6 +3334,9 @@
+ 	return 0;
+ }
+ 
++
++static const struct drm_encoder_funcs sunxi_simple_encoder_funcs = {
++};
+ static int _sunxi_hdmi_init_drm(struct sunxi_drm_hdmi *hdmi)
+ {
+ 	int ret = 0;
+@@ -3351,7 +3354,7 @@
+ 
+ 	/* drm encoder register */
+ 	drm_encoder_helper_add(encoder, &sunxi_hdmi_encoder_helper_funcs);
+-	ret = drm_simple_encoder_init(drm, encoder, DRM_MODE_ENCODER_TMDS);
++	ret = drm_encoder_init(drm, encoder, &sunxi_simple_encoder_funcs, DRM_MODE_ENCODER_TMDS, NULL);
+ 	if (ret != 0) {
+ 		hdmi_err("drm hdmi register encoder failed\n");
+ 		return -1;
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_intf.c /tmp/bsp_new/bsp/drivers/drm/sunxi_drm_intf.c
+--- a/bsp/drivers/drm/sunxi_drm_intf.c	2026-12-11 23:51:34.927199748 +0000
++++ b/bsp/drivers/drm/sunxi_drm_intf.c	2026-12-11 23:43:31.080594475 +0000
+@@ -1,3 +1,4 @@
++#include <drm/clients/drm_fbdev_helper.h>
+ /* SPDX-License-Identifier: GPL-2.0-or-later */
+ /*
+  * Copyright (c) 2007-2022 Allwinnertech Co., Ltd.
+@@ -196,7 +197,7 @@
+ static int sunxi_drm_atomic_helper_disable_all(struct drm_device *dev,
+ 				  struct drm_modeset_acquire_ctx *ctx)
+ {
+-	struct drm_atomic_state *state;
++	struct drm_atomic_commit *state;
+ 	struct drm_connector_state *conn_state;
+ 	struct drm_connector *conn;
+ 	struct drm_plane_state *plane_state;
+@@ -205,7 +206,7 @@
+ 	struct drm_crtc *crtc;
+ 	int ret, i;
+ 
+-	state = drm_atomic_state_alloc(dev);
++	state = drm_atomic_commit_alloc(dev);
+ 	if (!state)
+ 		return -ENOMEM;
+ 
+@@ -249,7 +250,7 @@
+ 
+ 	ret = drm_atomic_commit(state);
+ free:
+-	drm_atomic_state_put(state);
++	drm_atomic_commit_put(state);
+ 	return ret;
+ }
+ 
+@@ -257,7 +258,7 @@
+ {
+ 	int err;
+ 	struct drm_modeset_acquire_ctx ctx;
+-	struct drm_atomic_state *state = NULL;
++	struct drm_atomic_commit *state = NULL;
+ 
+ 	if (!dev)
+ 		return 0;
+@@ -283,7 +284,7 @@
+ 
+ out:
+ 	DRM_MODESET_LOCK_ALL_END(dev, ctx, err);
+-	drm_atomic_state_put(state);
++	drm_atomic_commit_put(state);
+ 
+ 	drm_fb_helper_set_suspend_unlocked(dev->fb_helper, 0);
+ 	drm_kms_helper_poll_enable(dev);
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_intf.h /tmp/bsp_new/bsp/drivers/drm/sunxi_drm_intf.h
+--- a/bsp/drivers/drm/sunxi_drm_intf.h	2026-12-11 23:51:34.927199748 +0000
++++ b/bsp/drivers/drm/sunxi_drm_intf.h	2026-12-11 23:42:49.224022457 +0000
+@@ -17,7 +17,8 @@
+ #include <drm/drm_print.h>
+ #include <drm/drm_drv.h>
+ #include <drm/drm_atomic.h>
+-#include <drm/drm_fb_helper.h>
++#include <drm/drm_fbdev_dma.h>
++#include <drm/clients/drm_client_setup.h>
+ #include <drm/drm_modeset_lock.h>
+ #include <drm/drm_probe_helper.h>
+ #include <drm/drm_atomic_uapi.h>
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_lvds.c /tmp/bsp_new/bsp/drivers/drm/sunxi_drm_lvds.c
+--- a/bsp/drivers/drm/sunxi_drm_lvds.c	2026-12-11 23:51:34.927199748 +0000
++++ b/bsp/drivers/drm/sunxi_drm_lvds.c	2026-12-11 23:43:07.864277214 +0000
+@@ -248,7 +248,7 @@
+ }
+ 
+ void sunxi_drm_lvds_encoder_atomic_enable(struct drm_encoder *encoder,
+-					struct drm_atomic_state *state)
++					struct drm_atomic_commit *state)
+ {
+ 	int ret;
+ 	struct drm_crtc *crtc = encoder->crtc;
+@@ -324,7 +324,7 @@
+ }
+ 
+ void sunxi_drm_lvds_encoder_atomic_disable(struct drm_encoder *encoder,
+-					struct drm_atomic_state *state)
++					struct drm_atomic_commit *state)
+ {
+ 	struct sunxi_drm_lvds *lvds = encoder_to_sunxi_drm_lvds(encoder);
+ 
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_rgb.c /tmp/bsp_new/bsp/drivers/drm/sunxi_drm_rgb.c
+--- a/bsp/drivers/drm/sunxi_drm_rgb.c	2026-12-11 23:51:34.927199748 +0000
++++ b/bsp/drivers/drm/sunxi_drm_rgb.c	2026-12-11 23:43:07.864277214 +0000
+@@ -213,7 +213,7 @@
+ 	return 0;
+ }
+ void sunxi_drm_rgb_encoder_atomic_enable(struct drm_encoder *encoder,
+-					struct drm_atomic_state *state)
++					struct drm_atomic_commit *state)
+ {
+ 	int ret;
+ 	struct drm_crtc *crtc = encoder->crtc;
+@@ -275,7 +275,7 @@
+ }
+ 
+ void sunxi_drm_rgb_encoder_atomic_disable(struct drm_encoder *encoder,
+-					struct drm_atomic_state *state)
++					struct drm_atomic_commit *state)
+ {
+ 	struct sunxi_drm_rgb *rgb = encoder_to_sunxi_drm_rgb(encoder);
+ 
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_fbdev_platform.c /tmp/bsp_new/bsp/drivers/drm/sunxi_fbdev_platform.c
+--- a/bsp/drivers/drm/sunxi_fbdev_platform.c	2026-12-11 23:51:34.927199748 +0000
++++ b/bsp/drivers/drm/sunxi_fbdev_platform.c	2026-12-11 23:43:31.080594475 +0000
+@@ -217,7 +217,7 @@
+ #else
+ 	struct drm_gem_dma_object *gem;
+ #endif
+-	hw_info->buffer = drm_client_framebuffer_create(&hw_info->client, w, h, fb_fmt2_drm_fmt(fmt));
++	hw_info->buffer = drm_client_buffer_create_dumb(&hw_info->client, w, h, fb_fmt2_drm_fmt(fmt));
+ 	if (IS_ERR_OR_NULL(hw_info->buffer))
+ 		return PTR_ERR(hw_info->buffer);
+ 
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/input/init-input.c /tmp/bsp_new/bsp/drivers/input/init-input.c
+--- a/bsp/drivers/input/init-input.c	2026-12-11 23:35:29.806006347 +0000
++++ b/bsp/drivers/input/init-input.c	2026-12-11 23:43:07.864277214 +0000
+@@ -23,7 +23,16 @@
+ #include <linux/gpio.h>
+ #include <linux/pinctrl/consumer.h>
+ #include <linux/of.h>
+-#include <linux/of_gpio.h>
++
++#include <linux/property.h>
++#include <linux/gpio/consumer.h>
++#include <linux/gpio.h>
++static inline int sunxi_of_get_named_gpio(struct device_node *np, const char *prop, int idx)
++{
++	struct gpio_desc *d = fwnode_gpiod_get_index(of_fwnode_handle(np), prop, idx, GPIOD_ASIS, NULL);
++	return IS_ERR(d) ? PTR_ERR(d) : desc_to_gpio(d);
++}
++
+ #include <linux/of_platform.h>
+ #include <linux/platform_device.h>
+ #include <linux/slab.h>
+@@ -109,11 +118,11 @@
+ 	if (ret)
+ 		pr_err("get ctp_power_ldo_vol is fail, %d\n", ret);
+ 
+-	data->ctp_power_io.gpio = of_get_named_gpio(np, "ctp_power_io", 0);
++	data->ctp_power_io.gpio = sunxi_of_get_named_gpio(np, "ctp_power_io", 0);
+ 	if (!gpio_is_valid(data->ctp_power_io.gpio))
+ 		pr_err("%s: ctp_power_io is invalid.\n", __func__);
+ 
+-	data->wakeup_gpio.gpio = of_get_named_gpio(np, "ctp_wakeup", 0);
++	data->wakeup_gpio.gpio = sunxi_of_get_named_gpio(np, "ctp_wakeup", 0);
+ 	if (!gpio_is_valid(data->wakeup_gpio.gpio))
+ 		pr_err("%s: wakeup_gpio is invalid.\n", __func__);
+ 
+@@ -140,7 +149,7 @@
+ 	if (ret)
+ 		pr_err("get ctp_exchange_x_y_flag is fail, %d\n", ret);
+ 
+-	data->irq_gpio.gpio = of_get_named_gpio(np, "ctp_int_port", 0);
++	data->irq_gpio.gpio = sunxi_of_get_named_gpio(np, "ctp_int_port", 0);
+ 	if (!gpio_is_valid(data->irq_gpio.gpio))
+ 		pr_err("%s: irq_gpio is invalid.\n", __func__);
+ 	else
+@@ -152,7 +161,7 @@
+ 	}
+ #ifdef TOUCH_KEY_LIGHT_SUPPORT
+ 
+-	data->key_light_gpio.gpio = of_get_named_gpio(np, "ctp_light", 0);
++	data->key_light_gpio.gpio = sunxi_of_get_named_gpio(np, "ctp_light", 0);
+ 	if (!gpio_is_valid(data->key_light_gpio.gpio))
+ 		pr_err("%s: key_light_gpio is invalid.\n", __func__);
+ #endif
+@@ -591,7 +600,7 @@
+ 			goto devicetree_get_item_err;
+ 		}
+ 
+-		data->irq_gpio.gpio = of_get_named_gpio(np, "ls_int", 0);
++		data->irq_gpio.gpio = sunxi_of_get_named_gpio(np, "ls_int", 0);
+ 		if (!gpio_is_valid(data->irq_gpio.gpio))
+ 			pr_err("%s: irq_gpio is invalid.\n", __func__);
+ 		else
+@@ -707,7 +716,7 @@
+ 	}
+ #endif
+ 
+-	data->motor_gpio.gpio = of_get_named_gpio(np, "motor_shake", 0);
++	data->motor_gpio.gpio = sunxi_of_get_named_gpio(np, "motor_shake", 0);
+ 	if (!gpio_is_valid(data->motor_gpio.gpio))
+ 		pr_err("%s: motor_shake is invalid\n", __func__);
+ 
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/iommu/sunxi-iommu-v2.c /tmp/bsp_new/bsp/drivers/iommu/sunxi-iommu-v2.c
+--- a/bsp/drivers/iommu/sunxi-iommu-v2.c	2026-12-11 23:51:34.859198820 +0000
++++ b/bsp/drivers/iommu/sunxi-iommu-v2.c	2026-12-11 23:39:14.733088774 +0000
+@@ -1443,7 +1443,7 @@
+ 		if (!data->master[i])
+ 			return -ENOMEM;
+ 		of_property_read_string_index(node, "masters", i, &tmp);
+-		strncpy(data->master[i], tmp, 16);
++		strscpy(data->master[i], tmp, 16);
+ 	}
+ 	return 0;
+ }
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/irqchip/irq-sun8i-nmi.c /tmp/bsp_new/bsp/drivers/irqchip/irq-sun8i-nmi.c
+--- a/bsp/drivers/irqchip/irq-sun8i-nmi.c	2026-12-11 23:51:34.847198657 +0000
++++ b/bsp/drivers/irqchip/irq-sun8i-nmi.c	2026-12-11 23:42:49.228022512 +0000
+@@ -181,7 +181,7 @@
+ 	u32 reg_val;
+ 
+ 
+-	domain = irq_domain_add_linear(node, 1, &irq_generic_chip_ops, NULL);
++	domain = irq_domain_create_linear(of_fwnode_handle(node), 1, &irq_generic_chip_ops, NULL);
+ 	if (!domain) {
+ 		pr_err("Could not register interrupt domain.\n");
+ 		return -ENOMEM;
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/irqchip/irq-sunxi-wakeupgen.c /tmp/bsp_new/bsp/drivers/irqchip/irq-sunxi-wakeupgen.c
+--- a/bsp/drivers/irqchip/irq-sunxi-wakeupgen.c	2026-12-11 23:35:29.814006456 +0000
++++ b/bsp/drivers/irqchip/irq-sunxi-wakeupgen.c	2026-12-11 23:42:49.228022512 +0000
+@@ -161,7 +161,7 @@
+ 	}
+ 
+ 	domain = irq_domain_create_hierarchy(parent_domain, 0, GIC_SUPPORT_IRQS,
+-					  of_node_to_fwnode(node), &sunxi_domain_ops,
++					  of_fwnode_handle(node), &sunxi_domain_ops,
+ 					  NULL);
+ 	if (!domain) {
+ 		pr_err("%s: failed to allocated domain\n", node->full_name);
+@@ -198,7 +198,7 @@
+ 	intr->dev = dev;
+ 	intr->irqd = irq_domain_create_hierarchy(parent_domain, 0,
+ 											GIC_SUPPORT_IRQS,
+-											of_node_to_fwnode(dev_of_node(dev)),
++											of_fwnode_handle(dev_of_node(dev)),
+ 											&sunxi_domain_ops,
+ 											NULL);
+ 	if (IS_ERR(intr->irqd)) {
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/misc/sunxi-rf/sunxi_rfkill.mod.c /tmp/bsp_new/bsp/drivers/misc/sunxi-rf/sunxi_rfkill.mod.c
+--- a/bsp/drivers/misc/sunxi-rf/sunxi_rfkill.mod.c	1970-01-01 01:00:00.000000000 +0100
++++ b/bsp/drivers/misc/sunxi-rf/sunxi_rfkill.mod.c	2026-12-11 23:49:27.557461914 +0000
+@@ -0,0 +1,37 @@
++#include <linux/module.h>
++#include <linux/export-internal.h>
++#include <linux/compiler.h>
++
++MODULE_INFO(name, KBUILD_MODNAME);
++
++__visible struct module __this_module
++__section(".gnu.linkonce.this_module") = {
++	.name = KBUILD_MODNAME,
++	.init = init_module,
++#ifdef CONFIG_MODULE_UNLOAD
++	.exit = cleanup_module,
++#endif
++	.arch = MODULE_ARCH_INIT,
++};
++
++MODULE_INFO(intree, "Y");
++
++KSYMTAB_FUNC(sunxi_gnss_set_power, "");
++SYMBOL_FLAGS(sunxi_gnss_set_power, 0x01);
++KSYMTAB_FUNC(sunxi_modem_set_power, "");
++SYMBOL_FLAGS(sunxi_modem_set_power, 0x01);
++KSYMTAB_FUNC(sunxi_bluetooth_set_power, "");
++SYMBOL_FLAGS(sunxi_bluetooth_set_power, 0x01);
++KSYMTAB_FUNC(sunxi_wlan_set_power, "");
++SYMBOL_FLAGS(sunxi_wlan_set_power, 0x01);
++KSYMTAB_FUNC(sunxi_wlan_get_bus_index, "");
++SYMBOL_FLAGS(sunxi_wlan_get_bus_index, 0x01);
++KSYMTAB_FUNC(sunxi_wlan_get_oob_irq, "");
++SYMBOL_FLAGS(sunxi_wlan_get_oob_irq, 0x01);
++
++MODULE_INFO(depends, "rfkill");
++
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-rfkill");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-rfkillC*");
++
++MODULE_INFO(srcversion, "EA47A179E37EF49FDCDA844");
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/mtd/spi-nor-6.18/controllers/sunxi-spif.c /tmp/bsp_new/bsp/drivers/mtd/spi-nor-6.18/controllers/sunxi-spif.c
+--- a/bsp/drivers/mtd/spi-nor-6.18/controllers/sunxi-spif.c	2026-12-11 23:35:29.826006621 +0000
++++ b/bsp/drivers/mtd/spi-nor-6.18/controllers/sunxi-spif.c	2026-12-11 23:39:14.737088829 +0000
+@@ -532,7 +532,7 @@
+ 	boot_param = kmalloc(BOOT_PARAM_SIZE, GFP_KERNEL);
+ 	memset(boot_param, 0, BOOT_PARAM_SIZE);
+ 
+-	strncpy((char *)boot_param->header.magic,
++	strscpy((char *)boot_param->header.magic,
+ 			(const char *)BOOT_PARAM_MAGIC,
+ 			sizeof(boot_param->header.magic));
+ 
+@@ -540,7 +540,7 @@
+ 
+ 	boot_info = (boot_spinor_info_t *)boot_param->spiflash_info;
+ 
+-	strncpy((char *)boot_info->magic, (const char *)SPINOR_BOOT_PARAM_MAGIC,
++	strscpy((char *)boot_info->magic, (const char *)SPINOR_BOOT_PARAM_MAGIC,
+ 			sizeof(boot_info->magic));
+ 	boot_info->readcmd = nor->read_opcode;
+ 	boot_info->flash_size = mtd->size / 1024 / 1024;
+@@ -567,7 +567,7 @@
+ 	else
+ 		boot_info->write_mode = 1;
+ 
+-	if (nor->flags & SNOR_F_4B_OPCODES)
++	if (nor->addr_nbytes == 4)
+ 		boot_info->addr4b_opcodes = 1;
+ 
+ 	/*
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/pcie/pcie-sunxi-dma.c /tmp/bsp_new/bsp/drivers/pcie/pcie-sunxi-dma.c
+--- a/bsp/drivers/pcie/pcie-sunxi-dma.c	2026-12-11 23:35:29.858007060 +0000
++++ b/bsp/drivers/pcie/pcie-sunxi-dma.c	2026-12-11 23:39:14.725088664 +0000
+@@ -22,7 +22,6 @@
+ #include <linux/miscdevice.h>
+ #include <linux/of_address.h>
+ #include <linux/of_device.h>
+-#include <linux/of_gpio.h>
+ #include <linux/of_pci.h>
+ #include <linux/platform_device.h>
+ #include <linux/poll.h>
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/pcie/pcie-sunxi-plat.c /tmp/bsp_new/bsp/drivers/pcie/pcie-sunxi-plat.c
+--- a/bsp/drivers/pcie/pcie-sunxi-plat.c	2026-12-11 23:35:29.858007060 +0000
++++ b/bsp/drivers/pcie/pcie-sunxi-plat.c	2026-12-11 23:39:14.725088664 +0000
+@@ -20,7 +20,6 @@
+ #include <linux/interrupt.h>
+ #include <linux/kernel.h>
+ #include <linux/module.h>
+-#include <linux/of_gpio.h>
+ #include <linux/of_device.h>
+ #include <linux/pci.h>
+ #include <linux/platform_device.h>
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/pcie/pcie-sunxi-rc.c /tmp/bsp_new/bsp/drivers/pcie/pcie-sunxi-rc.c
+--- a/bsp/drivers/pcie/pcie-sunxi-rc.c	2026-12-11 23:35:29.858007060 +0000
++++ b/bsp/drivers/pcie/pcie-sunxi-rc.c	2026-12-11 23:42:49.228022512 +0000
+@@ -288,7 +288,7 @@
+ 		return -ENODEV;
+ 	}
+ 
+-	pp->intx_domain = irq_domain_add_linear(intc_node, PCI_NUM_INTX,
++	pp->intx_domain = irq_domain_create_linear(of_fwnode_handle(intc_node), PCI_NUM_INTX,
+ 						 &intx_domain_ops, pci);
+ 	of_node_put(intc_node);
+ 	if (!pp->intx_domain) {
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/pinctrl/pinctrl-sunxi.c /tmp/bsp_new/bsp/drivers/pinctrl/pinctrl-sunxi.c
+--- a/bsp/drivers/pinctrl/pinctrl-sunxi.c	2026-12-11 23:35:29.866007170 +0000
++++ b/bsp/drivers/pinctrl/pinctrl-sunxi.c	2026-12-11 23:39:14.737088829 +0000
+@@ -2666,7 +2666,7 @@
+ 
+ 	pctl->domain = irq_domain_create_hierarchy(pctl->parent_domain, 0,
+ 					     pctl->desc->irq_banks * IRQ_PER_BANK,
+-					     of_node_to_fwnode(node),
++					     of_fwnode_handle(node),
+ 					     &sunxi_pinctrl_irq_domain_ops,
+ 					     pctl);
+ 	if (!pctl->domain) {
+@@ -2734,7 +2734,7 @@
+ 			goto clk_error;
+ 		}
+ 
+-		strncpy(pctl->pad_addr[0].name, "i2s0", 4);
++		strscpy(pctl->pad_addr[0].name, "i2s0", 4);
+ 		pctl->pad_addr[0].name[4] = '\0';
+ 	}
+ 
+@@ -2747,7 +2747,7 @@
+ 			goto clk_error;
+ 		}
+ 
+-		strncpy(pctl->pad_addr[1].name, "dmic", 4);
++		strscpy(pctl->pad_addr[1].name, "dmic", 4);
+ 		pctl->pad_addr[1].name[4] = '\0';
+ 	}
+ #endif
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/power/include/sunxi-power-supply.h /tmp/bsp_new/bsp/drivers/power/include/sunxi-power-supply.h
+--- a/bsp/drivers/power/include/sunxi-power-supply.h	2026-12-11 23:35:29.866007170 +0000
++++ b/bsp/drivers/power/include/sunxi-power-supply.h	2026-12-11 23:42:49.228022512 +0000
+@@ -18,7 +18,6 @@
+  * Device Model and Platform Devices
+  *------------------------------*/
+ #include <linux/gpio.h>
+-#include <linux/of_gpio.h>
+ #include <linux/gpio/consumer.h>
+ #include <linux/extcon.h>
+ #include <linux/extcon-provider.h>
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/power/power_key/axp2101-pek.c /tmp/bsp_new/bsp/drivers/power/power_key/axp2101-pek.c
+--- a/bsp/drivers/power/power_key/axp2101-pek.c	2026-12-11 23:35:29.866007170 +0000
++++ b/bsp/drivers/power/power_key/axp2101-pek.c	2026-12-11 23:42:49.228022512 +0000
+@@ -157,7 +157,7 @@
+ 	unsigned int best_err = UINT_MAX;
+ 
+ 	val_str[sizeof(val_str) - 1] = '\0';
+-	strncpy(val_str, buf, sizeof(val_str) - 1);
++	strscpy(val_str, buf, sizeof(val_str) - 1);
+ 	len = strlen(val_str);
+ 
+ 	if (len && val_str[len - 1] == '\n')
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/power/supply/sunxi_usb_power.c /tmp/bsp_new/bsp/drivers/power/supply/sunxi_usb_power.c
+--- a/bsp/drivers/power/supply/sunxi_usb_power.c	2026-12-11 23:35:29.886007444 +0000
++++ b/bsp/drivers/power/supply/sunxi_usb_power.c	2026-12-11 23:43:31.076594420 +0000
+@@ -1,3 +1,12 @@
++#include <linux/of.h>
++#include <linux/property.h>
++#include <linux/gpio/consumer.h>
++#include <linux/gpio.h>
++static inline int sunxi_of_get_named_gpio(struct device_node *np, const char *prop, int idx)
++{
++	struct gpio_desc *d = fwnode_gpiod_get_index(of_fwnode_handle(np), prop, idx, GPIOD_ASIS, NULL);
++	return IS_ERR(d) ? PTR_ERR(d) : desc_to_gpio(d);
++}
+ /* SPDX-License-Identifier: GPL-2.0-or-later */
+ /* Copyright(c) 2020 - 2023 Allwinner Technology Co.,Ltd. All rights reserved. */
+ #define pr_fmt(x) KBUILD_MODNAME ": " x "\n"
+@@ -295,7 +304,7 @@
+ 
+ 	memset(&gpio_para, 0, sizeof(gpio_para));
+ 
+-	gpio_para.gpio = of_get_named_gpio(psy->dev.of_node, gpio_name, 0);
++	gpio_para.gpio = sunxi_of_get_named_gpio(psy->dev.of_node, gpio_name, 0);
+ 	if (gpio_para.gpio < 0) {
+ 		PMIC_INFO("%s not detected\n", gpio_name);
+ 		return 0;
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/power/temp_ctrl/sunxi_power_temp_ctrl.c /tmp/bsp_new/bsp/drivers/power/temp_ctrl/sunxi_power_temp_ctrl.c
+--- a/bsp/drivers/power/temp_ctrl/sunxi_power_temp_ctrl.c	2026-12-11 23:35:29.886007444 +0000
++++ b/bsp/drivers/power/temp_ctrl/sunxi_power_temp_ctrl.c	2026-12-11 23:42:49.228022512 +0000
+@@ -70,7 +70,7 @@
+ int sunxi_power_register_cooler(struct power_supply *psy)
+ {
+ 	psy->tcd = devm_thermal_of_cooling_device_register(&psy->dev,
+-		psy->dev.of_node, (char *)psy->desc->name, psy, &psy_tcd_ops);
++		0, (char *)psy->desc->name, psy, &psy_tcd_ops);
+ 
+ 	return PTR_ERR_OR_ZERO(psy->tcd);
+ }
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/rtc/rtc-sunxi.c /tmp/bsp_new/bsp/drivers/rtc/rtc-sunxi.c
+--- a/bsp/drivers/rtc/rtc-sunxi.c	2026-12-11 23:35:29.886007444 +0000
++++ b/bsp/drivers/rtc/rtc-sunxi.c	2026-12-11 23:39:14.729088719 +0000
+@@ -1108,7 +1108,7 @@
+ 		dev_err(dev, "parameter is too long\n");
+ 		return size;
+ 	}
+-	strncpy(str, buf, size - 1);
++	strscpy(str, buf, size - 1);
+ 	str[size - 1] = '\0';
+ 
+ 	flag = str2flag(str);
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/sid/sunxi-sid.c /tmp/bsp_new/bsp/drivers/sid/sunxi-sid.c
+--- a/bsp/drivers/sid/sunxi-sid.c	2026-12-11 23:35:29.886007444 +0000
++++ b/bsp/drivers/sid/sunxi-sid.c	2026-12-11 23:39:14.737088829 +0000
+@@ -848,7 +848,7 @@
+ 	}
+ 	WARN_ON(n < 4);
+ 
+-	strncpy(name, key_name, strlen(key_name));
++	strscpy(name, key_name, strlen(key_name));
+ 	sid_read_key(name, buf, n, sunxi_soc_is_secure());
+ 	return 0;
+ }
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/smc/sunxi-sysinfo.c /tmp/bsp_new/bsp/drivers/smc/sunxi-sysinfo.c
+--- a/bsp/drivers/smc/sunxi-sysinfo.c	2026-12-11 23:35:29.886007444 +0000
++++ b/bsp/drivers/smc/sunxi-sysinfo.c	2026-12-11 23:39:14.737088829 +0000
+@@ -252,7 +252,7 @@
+ 		return -EINVAL;
+ 
+ 	memset(key_name, 0, SUNXI_KEY_NAME_LEN);
+-	strncpy(key_name, buf, count - 1);
++	strscpy(key_name, buf, count - 1);
+ 	return count;
+ }
+ 
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/adapter/snd_sunxi_pcm_adapter.c /tmp/bsp_new/bsp/drivers/sound/adapter/snd_sunxi_pcm_adapter.c
+--- a/bsp/drivers/sound/adapter/snd_sunxi_pcm_adapter.c	2026-12-11 23:35:29.886007444 +0000
++++ b/bsp/drivers/sound/adapter/snd_sunxi_pcm_adapter.c	2026-12-11 23:48:38.436791563 +0000
+@@ -132,8 +132,8 @@
+ 	.name		= SUNXI_DMAENGINE_PCM_DRV_NAME,
+ 	.probe		= sunxi_pcm_adpt_probe,
+ 	.remove		= sunxi_pcm_adpt_remove,
+-	.pcm_construct	= sunxi_pcm_adpt_construct,
+-	.pcm_destruct	= sunxi_pcm_adpt_destruct,
++	.pcm_new	= sunxi_pcm_adpt_construct,
++	.pcm_free	= sunxi_pcm_adpt_destruct,
+ 	.open		= sunxi_pcm_adpt_open,
+ 	.close		= sunxi_pcm_adpt_close,
+ 	.ioctl		= sunxi_pcm_adpt_ioctl,
+@@ -256,8 +256,8 @@
+ 	.name		= SUNXI_DMAENGINE_PCM_DRV_NAME,
+ 	.probe		= sunxi_pcm_adpt_probe,
+ 	.remove		= sunxi_pcm_adpt_remove,
+-	.pcm_construct	= sunxi_pcm_adpt_construct,
+-	.pcm_destruct	= sunxi_pcm_adpt_destruct,
++	.pcm_new	= sunxi_pcm_adpt_construct,
++	.pcm_free	= sunxi_pcm_adpt_destruct,
+ 	.open		= sunxi_pcm_adpt_open,
+ 	.close		= sunxi_pcm_adpt_close,
+ 	.ioctl		= sunxi_pcm_adpt_ioctl,
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/codecs/ac101b.c /tmp/bsp_new/bsp/drivers/sound/codecs/ac101b.c
+--- a/bsp/drivers/sound/codecs/ac101b.c	2026-12-11 23:35:29.890007499 +0000
++++ b/bsp/drivers/sound/codecs/ac101b.c	2026-12-11 23:48:38.436791563 +0000
+@@ -2187,7 +2187,7 @@
+ 
+ static int ac101b_get_adc1_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int reg_val;
+@@ -2200,7 +2200,7 @@
+ 
+ static int ac101b_set_adc1_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int val;
+@@ -2243,7 +2243,7 @@
+ 
+ static int ac101b_get_adc2_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int reg_val;
+@@ -2256,7 +2256,7 @@
+ 
+ static int ac101b_set_adc2_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int val;
+@@ -2299,7 +2299,7 @@
+ 
+ static int ac101b_get_adc3_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int reg_val;
+@@ -2312,7 +2312,7 @@
+ 
+ static int ac101b_set_adc3_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int val;
+@@ -2356,7 +2356,7 @@
+ //adc input
+ static int ac101b_get_adc2_input_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int reg_val;
+@@ -2369,7 +2369,7 @@
+ 
+ static int ac101b_set_adc2_input_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int val;
+@@ -2402,7 +2402,7 @@
+ 
+ static int ac101b_get_adc3_input_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int reg_val;
+@@ -2415,7 +2415,7 @@
+ 
+ static int ac101b_set_adc3_input_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int val;
+@@ -2444,7 +2444,7 @@
+ //rxm src
+ static int ac101b_get_rxm1_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int reg_val;
+@@ -2457,7 +2457,7 @@
+ 
+ static int ac101b_set_rxm1_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int val;
+@@ -2494,7 +2494,7 @@
+ 
+ static int ac101b_get_rxm2_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int reg_val;
+@@ -2507,7 +2507,7 @@
+ 
+ static int ac101b_set_rxm2_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int val;
+@@ -2545,7 +2545,7 @@
+ 
+ static int ac101b_get_rxm3_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int reg_val;
+@@ -2558,7 +2558,7 @@
+ 
+ static int ac101b_set_rxm3_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int val;
+@@ -2597,7 +2597,7 @@
+ //txm src
+ static int ac101b_get_txm1_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int reg_val;
+@@ -2610,7 +2610,7 @@
+ 
+ static int ac101b_set_txm1_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int val;
+@@ -2648,7 +2648,7 @@
+ 
+ static int ac101b_get_txm2_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int reg_val;
+@@ -2661,7 +2661,7 @@
+ 
+ static int ac101b_set_txm2_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int val;
+@@ -2699,7 +2699,7 @@
+ 
+ static int ac101b_get_txm3_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int reg_val;
+@@ -2712,7 +2712,7 @@
+ 
+ static int ac101b_set_txm3_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int val;
+@@ -2751,7 +2751,7 @@
+ //dac src
+ static int ac101b_get_dacl_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int reg_val;
+@@ -2764,7 +2764,7 @@
+ 
+ static int ac101b_set_dacl_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int val;
+@@ -2802,7 +2802,7 @@
+ 
+ static int ac101b_get_dacr_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int reg_val;
+@@ -2815,7 +2815,7 @@
+ 
+ static int ac101b_set_dacr_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101b->regmap;
+ 	unsigned int val;
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/codecs/ac101.c /tmp/bsp_new/bsp/drivers/sound/codecs/ac101.c
+--- a/bsp/drivers/sound/codecs/ac101.c	2026-12-11 23:35:29.886007444 +0000
++++ b/bsp/drivers/sound/codecs/ac101.c	2026-12-11 23:48:38.436791563 +0000
+@@ -1858,7 +1858,7 @@
+ 
+ static int ac101_get_hpl_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101_priv *ac101 = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101->regmap;
+ 	unsigned int reg_val;
+@@ -1871,7 +1871,7 @@
+ 
+ static int ac101_set_hpl_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101_priv *ac101 = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101->regmap;
+ 
+@@ -1892,7 +1892,7 @@
+ 
+ static int ac101_get_hpr_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101_priv *ac101 = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101->regmap;
+ 	unsigned int reg_val;
+@@ -1905,7 +1905,7 @@
+ 
+ static int ac101_set_hpr_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101_priv *ac101 = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101->regmap;
+ 
+@@ -1927,7 +1927,7 @@
+ //spk src
+ static int ac101_get_spkl_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101_priv *ac101 = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101->regmap;
+ 	unsigned int reg_val;
+@@ -1940,7 +1940,7 @@
+ 
+ static int ac101_set_spkl_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101_priv *ac101 = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101->regmap;
+ 
+@@ -1961,7 +1961,7 @@
+ 
+ static int ac101_get_spkr_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101_priv *ac101 = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101->regmap;
+ 	unsigned int reg_val;
+@@ -1974,7 +1974,7 @@
+ 
+ static int ac101_set_spkr_src(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_dapm_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_soc_dapm_kcontrol_to_component(kcontrol);
+ 	struct ac101_priv *ac101 = snd_soc_component_get_drvdata(component);
+ 	struct regmap *regmap = ac101->regmap;
+ 
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/codecs/snd_soc_ac101b.mod.c /tmp/bsp_new/bsp/drivers/sound/codecs/snd_soc_ac101b.mod.c
+--- a/bsp/drivers/sound/codecs/snd_soc_ac101b.mod.c	1970-01-01 01:00:00.000000000 +0100
++++ b/bsp/drivers/sound/codecs/snd_soc_ac101b.mod.c	2026-12-11 23:49:27.557461914 +0000
+@@ -0,0 +1,25 @@
++#include <linux/module.h>
++#include <linux/export-internal.h>
++#include <linux/compiler.h>
++
++MODULE_INFO(name, KBUILD_MODNAME);
++
++__visible struct module __this_module
++__section(".gnu.linkonce.this_module") = {
++	.name = KBUILD_MODNAME,
++	.init = init_module,
++#ifdef CONFIG_MODULE_UNLOAD
++	.exit = cleanup_module,
++#endif
++	.arch = MODULE_ARCH_INIT,
++};
++
++MODULE_INFO(intree, "Y");
++
++
++MODULE_INFO(depends, "snd_soc_sunxi_common,snd-soc-core");
++
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-ac101b");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-ac101bC*");
++
++MODULE_INFO(srcversion, "9F7D35960EDCB50783139B5");
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/codecs/snd_soc_ac101.mod.c /tmp/bsp_new/bsp/drivers/sound/codecs/snd_soc_ac101.mod.c
+--- a/bsp/drivers/sound/codecs/snd_soc_ac101.mod.c	1970-01-01 01:00:00.000000000 +0100
++++ b/bsp/drivers/sound/codecs/snd_soc_ac101.mod.c	2026-12-11 23:49:27.557461914 +0000
+@@ -0,0 +1,25 @@
++#include <linux/module.h>
++#include <linux/export-internal.h>
++#include <linux/compiler.h>
++
++MODULE_INFO(name, KBUILD_MODNAME);
++
++__visible struct module __this_module
++__section(".gnu.linkonce.this_module") = {
++	.name = KBUILD_MODNAME,
++	.init = init_module,
++#ifdef CONFIG_MODULE_UNLOAD
++	.exit = cleanup_module,
++#endif
++	.arch = MODULE_ARCH_INIT,
++};
++
++MODULE_INFO(intree, "Y");
++
++
++MODULE_INFO(depends, "snd_soc_sunxi_common,snd-soc-core,snd-pcm");
++
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-ac101");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-ac101C*");
++
++MODULE_INFO(srcversion, "4090CFFAA86E367066A0AD5");
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/pa/snd_soc_aw87x_pa.mod.c /tmp/bsp_new/bsp/drivers/sound/pa/snd_soc_aw87x_pa.mod.c
+--- a/bsp/drivers/sound/pa/snd_soc_aw87x_pa.mod.c	1970-01-01 01:00:00.000000000 +0100
++++ b/bsp/drivers/sound/pa/snd_soc_aw87x_pa.mod.c	2026-12-11 23:49:27.557461914 +0000
+@@ -0,0 +1,35 @@
++#include <linux/module.h>
++#include <linux/export-internal.h>
++#include <linux/compiler.h>
++
++MODULE_INFO(name, KBUILD_MODNAME);
++
++__visible struct module __this_module
++__section(".gnu.linkonce.this_module") = {
++	.name = KBUILD_MODNAME,
++	.init = init_module,
++#ifdef CONFIG_MODULE_UNLOAD
++	.exit = cleanup_module,
++#endif
++	.arch = MODULE_ARCH_INIT,
++};
++
++MODULE_INFO(intree, "Y");
++
++KSYMTAB_FUNC(aw87xxx_show_current_profile, "");
++SYMBOL_FLAGS(aw87xxx_show_current_profile, 0x00);
++KSYMTAB_FUNC(aw87xxx_set_profile, "");
++SYMBOL_FLAGS(aw87xxx_set_profile, 0x00);
++KSYMTAB_FUNC(aw87xxx_set_profile_by_id, "");
++SYMBOL_FLAGS(aw87xxx_set_profile_by_id, 0x00);
++KSYMTAB_FUNC(aw87xxx_set_boost_voltage, "");
++SYMBOL_FLAGS(aw87xxx_set_boost_voltage, 0x00);
++KSYMTAB_FUNC(aw87xxx_get_boost_voltage, "");
++SYMBOL_FLAGS(aw87xxx_get_boost_voltage, 0x00);
++KSYMTAB_FUNC(aw87xxx_add_codec_controls, "");
++SYMBOL_FLAGS(aw87xxx_add_codec_controls, 0x00);
++KSYMTAB_FUNC(aw87xxx_spin_set_record_val, "");
++SYMBOL_FLAGS(aw87xxx_spin_set_record_val, 0x00);
++
++MODULE_INFO(depends, "snd-soc-core");
++
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_codec_av.mod.c /tmp/bsp_new/bsp/drivers/sound/platform/snd_soc_sunxi_codec_av.mod.c
+--- a/bsp/drivers/sound/platform/snd_soc_sunxi_codec_av.mod.c	1970-01-01 01:00:00.000000000 +0100
++++ b/bsp/drivers/sound/platform/snd_soc_sunxi_codec_av.mod.c	2026-12-11 23:49:27.557461914 +0000
+@@ -0,0 +1,23 @@
++#include <linux/module.h>
++#include <linux/export-internal.h>
++#include <linux/compiler.h>
++
++MODULE_INFO(name, KBUILD_MODNAME);
++
++__visible struct module __this_module
++__section(".gnu.linkonce.this_module") = {
++	.name = KBUILD_MODNAME,
++	.init = init_module,
++#ifdef CONFIG_MODULE_UNLOAD
++	.exit = cleanup_module,
++#endif
++	.arch = MODULE_ARCH_INIT,
++};
++
++MODULE_INFO(intree, "Y");
++
++
++MODULE_INFO(depends, "snd-soc-core");
++
++
++MODULE_INFO(srcversion, "1E1E059487FF7EE5E7D1AB8");
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_codec_hdmi.mod.c /tmp/bsp_new/bsp/drivers/sound/platform/snd_soc_sunxi_codec_hdmi.mod.c
+--- a/bsp/drivers/sound/platform/snd_soc_sunxi_codec_hdmi.mod.c	1970-01-01 01:00:00.000000000 +0100
++++ b/bsp/drivers/sound/platform/snd_soc_sunxi_codec_hdmi.mod.c	2026-12-11 23:49:27.557461914 +0000
+@@ -0,0 +1,25 @@
++#include <linux/module.h>
++#include <linux/export-internal.h>
++#include <linux/compiler.h>
++
++MODULE_INFO(name, KBUILD_MODNAME);
++
++__visible struct module __this_module
++__section(".gnu.linkonce.this_module") = {
++	.name = KBUILD_MODNAME,
++	.init = init_module,
++#ifdef CONFIG_MODULE_UNLOAD
++	.exit = cleanup_module,
++#endif
++	.arch = MODULE_ARCH_INIT,
++};
++
++MODULE_INFO(intree, "Y");
++
++
++MODULE_INFO(depends, "snd_soc_sunxi_common,snd-soc-core");
++
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-snd-codec-hdmi");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-snd-codec-hdmiC*");
++
++MODULE_INFO(srcversion, "5D1CA70E460021FEC3BD87C");
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_common.mod.c /tmp/bsp_new/bsp/drivers/sound/platform/snd_soc_sunxi_common.mod.c
+--- a/bsp/drivers/sound/platform/snd_soc_sunxi_common.mod.c	1970-01-01 01:00:00.000000000 +0100
++++ b/bsp/drivers/sound/platform/snd_soc_sunxi_common.mod.c	2026-12-11 23:49:27.557461914 +0000
+@@ -0,0 +1,99 @@
++#include <linux/module.h>
++#include <linux/export-internal.h>
++#include <linux/compiler.h>
++
++MODULE_INFO(name, KBUILD_MODNAME);
++
++__visible struct module __this_module
++__section(".gnu.linkonce.this_module") = {
++	.name = KBUILD_MODNAME,
++	.init = init_module,
++#ifdef CONFIG_MODULE_UNLOAD
++	.exit = cleanup_module,
++#endif
++	.arch = MODULE_ARCH_INIT,
++};
++
++MODULE_INFO(intree, "Y");
++
++KSYMTAB_FUNC(sunxi_adpt_set_dai_ops, "");
++SYMBOL_FLAGS(sunxi_adpt_set_dai_ops, 0x01);
++KSYMTAB_FUNC(sunxi_adpt_rt_delay, "");
++SYMBOL_FLAGS(sunxi_adpt_rt_delay, 0x01);
++KSYMTAB_FUNC(sunxi_adpt_runtime_action, "");
++SYMBOL_FLAGS(sunxi_adpt_runtime_action, 0x01);
++KSYMTAB_FUNC(snd_sunxi_card_jack_new, "");
++SYMBOL_FLAGS(snd_sunxi_card_jack_new, 0x01);
++KSYMTAB_FUNC(sunxi_rx_sync_probe, "");
++SYMBOL_FLAGS(sunxi_rx_sync_probe, 0x00);
++KSYMTAB_FUNC(sunxi_rx_sync_remove, "");
++SYMBOL_FLAGS(sunxi_rx_sync_remove, 0x00);
++KSYMTAB_FUNC(sunxi_rx_sync_register_cb, "");
++SYMBOL_FLAGS(sunxi_rx_sync_register_cb, 0x00);
++KSYMTAB_FUNC(sunxi_rx_sync_unregister_cb, "");
++SYMBOL_FLAGS(sunxi_rx_sync_unregister_cb, 0x00);
++KSYMTAB_FUNC(sunxi_rx_sync_startup, "");
++SYMBOL_FLAGS(sunxi_rx_sync_startup, 0x00);
++KSYMTAB_FUNC(sunxi_rx_sync_shutdown, "");
++SYMBOL_FLAGS(sunxi_rx_sync_shutdown, 0x00);
++KSYMTAB_FUNC(sunxi_rx_sync_control, "");
++SYMBOL_FLAGS(sunxi_rx_sync_control, 0x00);
++KSYMTAB_FUNC(snd_sunxi_jack_init, "");
++SYMBOL_FLAGS(snd_sunxi_jack_init, 0x00);
++KSYMTAB_FUNC(snd_sunxi_jack_exit, "");
++SYMBOL_FLAGS(snd_sunxi_jack_exit, 0x00);
++KSYMTAB_FUNC(snd_sunxi_jack_register, "");
++SYMBOL_FLAGS(snd_sunxi_jack_register, 0x00);
++KSYMTAB_FUNC(snd_sunxi_jack_unregister, "");
++SYMBOL_FLAGS(snd_sunxi_jack_unregister, 0x00);
++KSYMTAB_FUNC(sunxi_jack_typec_mode_set, "");
++SYMBOL_FLAGS(sunxi_jack_typec_mode_set, 0x00);
++KSYMTAB_FUNC(snd_sunxi_save_reg, "");
++SYMBOL_FLAGS(snd_sunxi_save_reg, 0x01);
++KSYMTAB_FUNC(snd_sunxi_echo_reg, "");
++SYMBOL_FLAGS(snd_sunxi_echo_reg, 0x01);
++KSYMTAB_FUNC(snd_sunxi_regulator_init, "");
++SYMBOL_FLAGS(snd_sunxi_regulator_init, 0x01);
++KSYMTAB_FUNC(snd_sunxi_regulator_exit, "");
++SYMBOL_FLAGS(snd_sunxi_regulator_exit, 0x01);
++KSYMTAB_FUNC(snd_sunxi_regulator_enable, "");
++SYMBOL_FLAGS(snd_sunxi_regulator_enable, 0x01);
++KSYMTAB_FUNC(snd_sunxi_regulator_disable, "");
++SYMBOL_FLAGS(snd_sunxi_regulator_disable, 0x01);
++KSYMTAB_FUNC(snd_sunxi_pa_pin_init, "");
++SYMBOL_FLAGS(snd_sunxi_pa_pin_init, 0x01);
++KSYMTAB_FUNC(snd_sunxi_pa_pin_exit, "");
++SYMBOL_FLAGS(snd_sunxi_pa_pin_exit, 0x01);
++KSYMTAB_FUNC(snd_sunxi_pa_pin_probe, "");
++SYMBOL_FLAGS(snd_sunxi_pa_pin_probe, 0x01);
++KSYMTAB_FUNC(snd_sunxi_pa_pin_remove, "");
++SYMBOL_FLAGS(snd_sunxi_pa_pin_remove, 0x01);
++KSYMTAB_FUNC(snd_sunxi_pa_pin_enable, "");
++SYMBOL_FLAGS(snd_sunxi_pa_pin_enable, 0x01);
++KSYMTAB_FUNC(snd_sunxi_pa_pin_disable, "");
++SYMBOL_FLAGS(snd_sunxi_pa_pin_disable, 0x01);
++KSYMTAB_FUNC(snd_sunxi_pa_pin_disable_irp, "");
++SYMBOL_FLAGS(snd_sunxi_pa_pin_disable_irp, 0x01);
++KSYMTAB_FUNC(snd_sunxi_hdmi_get_dai_type, "");
++SYMBOL_FLAGS(snd_sunxi_hdmi_get_dai_type, 0x01);
++KSYMTAB_FUNC(snd_sunxi_extparam_probe, "");
++SYMBOL_FLAGS(snd_sunxi_extparam_probe, 0x00);
++KSYMTAB_FUNC(snd_sunxi_extparam_remove, "");
++SYMBOL_FLAGS(snd_sunxi_extparam_remove, 0x00);
++KSYMTAB_FUNC(snd_sunxi_extparam_register_cb, "");
++SYMBOL_FLAGS(snd_sunxi_extparam_register_cb, 0x00);
++KSYMTAB_FUNC(snd_sunxi_extparam_unregister_cb, "");
++SYMBOL_FLAGS(snd_sunxi_extparam_unregister_cb, 0x00);
++KSYMTAB_FUNC(snd_sunxi_extparam_get_state, "");
++SYMBOL_FLAGS(snd_sunxi_extparam_get_state, 0x00);
++KSYMTAB_FUNC(snd_sunxi_extparam_set_state_sync, "");
++SYMBOL_FLAGS(snd_sunxi_extparam_set_state_sync, 0x00);
++KSYMTAB_FUNC(snd_sunxi_dump_register, "");
++SYMBOL_FLAGS(snd_sunxi_dump_register, 0x01);
++KSYMTAB_FUNC(snd_sunxi_dump_unregister, "");
++SYMBOL_FLAGS(snd_sunxi_dump_unregister, 0x01);
++
++MODULE_INFO(depends, "snd,snd-soc-core,snd_soc_aw87x_pa");
++
++
++MODULE_INFO(srcversion, "62941D24046674C2D49ECAC");
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_i2s.mod.c /tmp/bsp_new/bsp/drivers/sound/platform/snd_soc_sunxi_i2s.mod.c
+--- a/bsp/drivers/sound/platform/snd_soc_sunxi_i2s.mod.c	1970-01-01 01:00:00.000000000 +0100
++++ b/bsp/drivers/sound/platform/snd_soc_sunxi_i2s.mod.c	2026-12-11 23:49:27.557461914 +0000
+@@ -0,0 +1,29 @@
++#include <linux/module.h>
++#include <linux/export-internal.h>
++#include <linux/compiler.h>
++
++MODULE_INFO(name, KBUILD_MODNAME);
++
++__visible struct module __this_module
++__section(".gnu.linkonce.this_module") = {
++	.name = KBUILD_MODNAME,
++	.init = init_module,
++#ifdef CONFIG_MODULE_UNLOAD
++	.exit = cleanup_module,
++#endif
++	.arch = MODULE_ARCH_INIT,
++};
++
++MODULE_INFO(intree, "Y");
++
++
++MODULE_INFO(depends, "snd_soc_sunxi_common,snd-soc-core,snd_soc_sunxi_pcm,snd");
++
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-snd-plat-i2s");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-snd-plat-i2sC*");
++MODULE_ALIAS("of:N*T*Callwinner,sun8iw11-i2s");
++MODULE_ALIAS("of:N*T*Callwinner,sun8iw11-i2sC*");
++MODULE_ALIAS("of:N*T*Callwinner,sun8iw17-i2s");
++MODULE_ALIAS("of:N*T*Callwinner,sun8iw17-i2sC*");
++
++MODULE_INFO(srcversion, "C3076FDE63A4B1A23CEC6F0");
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_machine.mod.c /tmp/bsp_new/bsp/drivers/sound/platform/snd_soc_sunxi_machine.mod.c
+--- a/bsp/drivers/sound/platform/snd_soc_sunxi_machine.mod.c	1970-01-01 01:00:00.000000000 +0100
++++ b/bsp/drivers/sound/platform/snd_soc_sunxi_machine.mod.c	2026-12-11 23:49:27.557461914 +0000
+@@ -0,0 +1,25 @@
++#include <linux/module.h>
++#include <linux/export-internal.h>
++#include <linux/compiler.h>
++
++MODULE_INFO(name, KBUILD_MODNAME);
++
++__visible struct module __this_module
++__section(".gnu.linkonce.this_module") = {
++	.name = KBUILD_MODNAME,
++	.init = init_module,
++#ifdef CONFIG_MODULE_UNLOAD
++	.exit = cleanup_module,
++#endif
++	.arch = MODULE_ARCH_INIT,
++};
++
++MODULE_INFO(intree, "Y");
++
++
++MODULE_INFO(depends, "snd_soc_sunxi_common,snd-soc-core,snd-pcm");
++
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-snd-mach");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-snd-machC*");
++
++MODULE_INFO(srcversion, "BD4AD25678D36F681CC2A56");
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_owa.mod.c /tmp/bsp_new/bsp/drivers/sound/platform/snd_soc_sunxi_owa.mod.c
+--- a/bsp/drivers/sound/platform/snd_soc_sunxi_owa.mod.c	1970-01-01 01:00:00.000000000 +0100
++++ b/bsp/drivers/sound/platform/snd_soc_sunxi_owa.mod.c	2026-12-11 23:49:27.557461914 +0000
+@@ -0,0 +1,27 @@
++#include <linux/module.h>
++#include <linux/export-internal.h>
++#include <linux/compiler.h>
++
++MODULE_INFO(name, KBUILD_MODNAME);
++
++__visible struct module __this_module
++__section(".gnu.linkonce.this_module") = {
++	.name = KBUILD_MODNAME,
++	.init = init_module,
++#ifdef CONFIG_MODULE_UNLOAD
++	.exit = cleanup_module,
++#endif
++	.arch = MODULE_ARCH_INIT,
++};
++
++MODULE_INFO(intree, "Y");
++
++
++MODULE_INFO(depends, "snd_soc_sunxi_common,snd-pcm-dmaengine,snd_soc_sunxi_pcm,snd-soc-core");
++
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-snd-plat-owa");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-snd-plat-owaC*");
++MODULE_ALIAS("of:N*T*Callwinner,sun8iw11-owa");
++MODULE_ALIAS("of:N*T*Callwinner,sun8iw11-owaC*");
++
++MODULE_INFO(srcversion, "4C0CFFD0E633ECDC729FD85");
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_pcm.mod.c /tmp/bsp_new/bsp/drivers/sound/platform/snd_soc_sunxi_pcm.mod.c
+--- a/bsp/drivers/sound/platform/snd_soc_sunxi_pcm.mod.c	1970-01-01 01:00:00.000000000 +0100
++++ b/bsp/drivers/sound/platform/snd_soc_sunxi_pcm.mod.c	2026-12-11 23:49:27.557461914 +0000
+@@ -0,0 +1,21 @@
++#include <linux/module.h>
++#include <linux/export-internal.h>
++#include <linux/compiler.h>
++
++MODULE_INFO(name, KBUILD_MODNAME);
++
++__visible struct module __this_module
++__section(".gnu.linkonce.this_module") = {
++	.name = KBUILD_MODNAME,
++	.arch = MODULE_ARCH_INIT,
++};
++
++MODULE_INFO(intree, "Y");
++
++KSYMTAB_FUNC(snd_sunxi_dma_platform_register, "");
++SYMBOL_FLAGS(snd_sunxi_dma_platform_register, 0x01);
++KSYMTAB_FUNC(snd_sunxi_dma_platform_unregister, "");
++SYMBOL_FLAGS(snd_sunxi_dma_platform_unregister, 0x01);
++
++MODULE_INFO(depends, "snd-pcm-dmaengine,snd_soc_sunxi_common,snd-soc-core,snd-pcm");
++
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_sunxi_i2s.c /tmp/bsp_new/bsp/drivers/sound/platform/snd_sunxi_i2s.c
+--- a/bsp/drivers/sound/platform/snd_sunxi_i2s.c	2026-12-11 23:35:29.910007774 +0000
++++ b/bsp/drivers/sound/platform/snd_sunxi_i2s.c	2026-12-11 23:49:00.881097872 +0000
+@@ -1832,7 +1832,7 @@
+ static int sunxi_i2s_component_probe(struct snd_soc_component *component)
+ {
+ 	struct sunxi_i2s *i2s = snd_soc_component_get_drvdata(component);
+-	struct snd_soc_dapm_context *dapm = &component->dapm;
++	struct snd_soc_dapm_context *dapm = snd_soc_component_to_dapm(component);
+ 	const struct sunxi_i2s_quirks *quirks = i2s->quirks;
+ 	struct audio_reg_label *reg_label = i2s->reg_group.label;
+ 	struct sunxi_i2s_dts *dts = &i2s->dts;
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_sunxi_mach.c /tmp/bsp_new/bsp/drivers/sound/platform/snd_sunxi_mach.c
+--- a/bsp/drivers/sound/platform/snd_sunxi_mach.c	2026-12-11 23:35:29.914007829 +0000
++++ b/bsp/drivers/sound/platform/snd_sunxi_mach.c	2026-12-11 23:49:00.885097927 +0000
+@@ -316,7 +316,7 @@
+ 
+ 	sunxi_adpt_rtd_codec_dai(rtd, i, codec_dai) {
+ 		component = codec_dai->component;
+-		dapm = &component->dapm;
++		dapm = snd_soc_component_to_dapm(component);
+ 		prefix = component->name_prefix;
+ 		for (j = 0; j < card->num_controls; j++) {
+ 			if (controls[j].info == snd_soc_dapm_info_pin_switch) {
+@@ -336,7 +336,7 @@
+ 
+ 	cpu_dai = sunxi_adpt_rtd_cpu_dai(rtd);
+ 	component = cpu_dai->component;
+-	dapm = &component->dapm;
++	dapm = snd_soc_component_to_dapm(component);
+ 	prefix = component->name_prefix;
+ 	for (j = 0; j < card->num_controls; j++) {
+ 		if (controls[j].info == snd_soc_dapm_info_pin_switch) {
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/spi-ng/spi-sunxi-ng.mod.c /tmp/bsp_new/bsp/drivers/spi-ng/spi-sunxi-ng.mod.c
+--- a/bsp/drivers/spi-ng/spi-sunxi-ng.mod.c	1970-01-01 01:00:00.000000000 +0100
++++ b/bsp/drivers/spi-ng/spi-sunxi-ng.mod.c	2026-12-11 23:49:27.557461914 +0000
+@@ -0,0 +1,41 @@
++#include <linux/module.h>
++#include <linux/export-internal.h>
++#include <linux/compiler.h>
++
++MODULE_INFO(name, KBUILD_MODNAME);
++
++__visible struct module __this_module
++__section(".gnu.linkonce.this_module") = {
++	.name = KBUILD_MODNAME,
++	.init = init_module,
++#ifdef CONFIG_MODULE_UNLOAD
++	.exit = cleanup_module,
++#endif
++	.arch = MODULE_ARCH_INIT,
++};
++
++MODULE_INFO(intree, "Y");
++
++KSYMTAB_FUNC(sunxi_spi_sync_atomic, "");
++SYMBOL_FLAGS(sunxi_spi_sync_atomic, 0x01);
++
++MODULE_INFO(depends, "");
++
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-spi-v0.90");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-spi-v0.90C*");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-spi-v0.91");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-spi-v0.91C*");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-spi-v1.1");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-spi-v1.1C*");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-spi-v1.2");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-spi-v1.2C*");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-spi-v1.3");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-spi-v1.3C*");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-spi-v1.4");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-spi-v1.4C*");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-spi-v1.5");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-spi-v1.5C*");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-spi-v1.6");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-spi-v1.6C*");
++
++MODULE_INFO(srcversion, "27E470747B8257EAD0CBBFF");
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/stmmac/dwmac-sunxi.c /tmp/bsp_new/bsp/drivers/stmmac/dwmac-sunxi.c
+--- a/bsp/drivers/stmmac/dwmac-sunxi.c	2026-12-11 23:51:34.863198874 +0000
++++ b/bsp/drivers/stmmac/dwmac-sunxi.c	2026-12-11 23:49:23.769410221 +0000
+@@ -364,26 +364,26 @@
+ 	return 0;
+ }
+ 
+-static int sunxi_dwmac_init(struct platform_device *pdev, void *priv)
++static int sunxi_dwmac_init(struct device *dev, void *priv)
+ {
+ 	struct sunxi_dwmac *chip = priv;
+ 	int ret;
+ 
+ 	ret = sunxi_dwmac_power_on(chip);
+ 	if (ret) {
+-		sunxi_err(&pdev->dev, "Power on dwmac failed\n");
++		sunxi_err(dev, "Power on dwmac failed\n");
+ 		return ret;
+ 	}
+ 
+ 	ret = sunxi_dwmac_clk_init(chip);
+ 	if (ret) {
+-		sunxi_err(&pdev->dev, "Clk init dwmac failed\n");
++		sunxi_err(dev, "Clk init dwmac failed\n");
+ 		goto err_clk;
+ 	}
+ 
+ 	ret = sunxi_dwmac_hw_init(chip);
+ 	if (ret)
+-		sunxi_warn(&pdev->dev, "Hw init dwmac failed\n");
++		sunxi_warn(dev, "Hw init dwmac failed\n");
+ 
+ 	return 0;
+ 
+@@ -392,7 +392,7 @@
+ 	return ret;
+ }
+ 
+-static void sunxi_dwmac_exit(struct platform_device *pdev, void *priv)
++static void sunxi_dwmac_exit(struct device *dev, void *priv)
+ {
+ 	struct sunxi_dwmac *chip = priv;
+ 
+@@ -639,7 +639,7 @@
+ 		plat_dat->pmt = 1;
+ 	}
+ 
+-	ret = sunxi_dwmac_init(pdev, plat_dat->bsp_priv);
++	ret = sunxi_dwmac_init(&pdev->dev, plat_dat->bsp_priv);
+ 	if (ret)
+ 		goto err_init;
+ 
+@@ -663,7 +663,7 @@
+ err_cfg:
+ 	stmmac_dvr_remove(&pdev->dev);
+ err_dvr_probe:
+-	sunxi_dwmac_exit(pdev, chip);
++	sunxi_dwmac_exit(&pdev->dev, chip);
+ err_init:
+ 	return ret;
+ }
+@@ -680,7 +680,7 @@
+ 	struct stmmac_priv *priv = netdev_priv(ndev);
+ 	struct sunxi_dwmac *chip = priv->plat->bsp_priv;
+ 
+-	sunxi_dwmac_exit(pdev, chip);
++	sunxi_dwmac_exit(&pdev->dev, chip);
+ }
+ 
+ static int __maybe_unused sunxi_dwmac_suspend(struct device *dev)
+@@ -698,7 +698,7 @@
+ 	}
+ 
+ 	ret = stmmac_suspend(dev);
+-	sunxi_dwmac_exit(pdev, chip);
++	sunxi_dwmac_exit(&pdev->dev, chip);
+ 
+ 	sunxi_info(chip->dev, "suspend finish %d\n", ret);
+ 
+@@ -713,7 +713,7 @@
+ 	struct sunxi_dwmac *chip = priv->plat->bsp_priv;
+ 	int ret;
+ 
+-	sunxi_dwmac_init(pdev, chip);
++	sunxi_dwmac_init(&pdev->dev, chip);
+ 	if (ndev && ndev->phydev) {
+ 		phy_device_reset(ndev->phydev, 1);
+ 		phy_device_reset(ndev->phydev, 0);
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/stmmac/dwmac-sunxi-sysfs.c /tmp/bsp_new/bsp/drivers/stmmac/dwmac-sunxi-sysfs.c
+--- a/bsp/drivers/stmmac/dwmac-sunxi-sysfs.c	2026-12-11 23:35:29.926007993 +0000
++++ b/bsp/drivers/stmmac/dwmac-sunxi-sysfs.c	2026-12-11 23:49:15.921303123 +0000
+@@ -1,3 +1,4 @@
++#include <linux/skbuff.h>
+ /* SPDX-License-Identifier: GPL-2.0-or-later */
+ /* Copyright(c) 2020 - 2023 Allwinner Technology Co.,Ltd. All rights reserved. */
+ /*
+@@ -280,7 +281,7 @@
+ 	struct tcphdr *thdr;
+ 	struct iphdr *ihdr;
+ 
+-	skb = skb_unshare(skb, GFP_ATOMIC);
++	skb = skb_shared(skb) ? skb_copy(skb, GFP_ATOMIC) : skb;
+ 	if (!skb)
+ 		goto out;
+ 
+@@ -399,7 +400,7 @@
+ 	attr.dst = dst;
+ 	attr.tcp = true;
+ 	attr.queue_mapping = 0;
+-	stmmac_get_systime(priv, priv->ptpaddr, &attr.timestamp);
++	stmmac_get_systime(priv, priv->ptpaddr, &attr.timestamp, NULL);
+ 	attr.id = cali->id;
+ 	attr.tx = cali->tx_delay;
+ 	attr.rx = cali->rx_delay;
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/stmmac/sunxi-stmmac.mod.c /tmp/bsp_new/bsp/drivers/stmmac/sunxi-stmmac.mod.c
+--- a/bsp/drivers/stmmac/sunxi-stmmac.mod.c	1970-01-01 01:00:00.000000000 +0100
++++ b/bsp/drivers/stmmac/sunxi-stmmac.mod.c	2026-12-11 23:49:27.557461914 +0000
+@@ -0,0 +1,31 @@
++#include <linux/module.h>
++#include <linux/export-internal.h>
++#include <linux/compiler.h>
++
++MODULE_INFO(name, KBUILD_MODNAME);
++
++__visible struct module __this_module
++__section(".gnu.linkonce.this_module") = {
++	.name = KBUILD_MODNAME,
++	.init = init_module,
++#ifdef CONFIG_MODULE_UNLOAD
++	.exit = cleanup_module,
++#endif
++	.arch = MODULE_ARCH_INIT,
++};
++
++MODULE_INFO(intree, "Y");
++
++
++MODULE_INFO(depends, "stmmac-platform,stmmac");
++
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-gmac-200");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-gmac-200C*");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-gmac-210");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-gmac-210C*");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-gmac-220");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-gmac-220C*");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-gmac-110");
++MODULE_ALIAS("of:N*T*Callwinner,sunxi-gmac-110C*");
++
++MODULE_INFO(srcversion, "BB6A6E629CED0AF2AF6618A");
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/ufs/sunxi-ufs-platform.c /tmp/bsp_new/bsp/drivers/ufs/sunxi-ufs-platform.c
+--- a/bsp/drivers/ufs/sunxi-ufs-platform.c	2026-12-11 23:35:29.930008048 +0000
++++ b/bsp/drivers/ufs/sunxi-ufs-platform.c	2026-12-11 23:39:14.737088829 +0000
+@@ -927,13 +927,13 @@
+ 			struct scsi_device *sdp;
+ 			unsigned long flags;
+ 
+-			spin_lock_irqsave(hba->host->host_lock, flags);
++			spin_lock_irqsave(&hba->host->host_lock, flags);
+ 			sdp = sunxi_hba_to_wlun(hba);
+ 			if (sdp && scsi_device_online(sdp))
+ 				ret = scsi_device_get(sdp);
+ 			else
+ 				ret = -ENODEV;
+-			spin_unlock_irqrestore(hba->host->host_lock, flags);
++			spin_unlock_irqrestore(&hba->host->host_lock, flags);
+ 
+ 			if (ret) {
+ 				dev_err(hba->dev, "sunxi ufs suspend scsi device get faile\n");
+@@ -965,13 +965,13 @@
+ 			struct scsi_device *sdp;
+ 			unsigned long flags;
+ 
+-			spin_lock_irqsave(hba->host->host_lock, flags);
++			spin_lock_irqsave(&hba->host->host_lock, flags);
+ 			sdp = sunxi_hba_to_wlun(hba);
+ 			if (sdp && scsi_device_online(sdp))
+ 				ret = scsi_device_get(sdp);
+ 			else
+ 					ret = -ENODEV;
+-			spin_unlock_irqrestore(hba->host->host_lock, flags);
++			spin_unlock_irqrestore(&hba->host->host_lock, flags);
+ 
+ 			if (ret) {
+ 					dev_err(hba->dev, "sunxi ufs resume scsi device get faile\n");
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/usb/dwc3/dwc3-sunxi-plat.c /tmp/bsp_new/bsp/drivers/usb/dwc3/dwc3-sunxi-plat.c
+--- a/bsp/drivers/usb/dwc3/dwc3-sunxi-plat.c	2026-12-11 23:35:29.930008048 +0000
++++ b/bsp/drivers/usb/dwc3/dwc3-sunxi-plat.c	2026-12-11 23:39:14.725088664 +0000
+@@ -32,7 +32,6 @@
+ #include <linux/usb/typec.h>
+ #include <linux/regulator/consumer.h>
+ #include <linux/power_supply.h>
+-#include <linux/of_gpio.h>
+ 
+ #include <sunxi-log.h>
+ #include "dwc3-sunxi.h"
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/usb/host/sunxi-hci.c /tmp/bsp_new/bsp/drivers/usb/host/sunxi-hci.c
+--- a/bsp/drivers/usb/host/sunxi-hci.c	2026-12-11 23:51:34.871198984 +0000
++++ b/bsp/drivers/usb/host/sunxi-hci.c	2026-12-11 23:43:31.076594420 +0000
+@@ -1,3 +1,15 @@
++#include <linux/of.h>
++#include <linux/property.h>
++#include <linux/gpio/consumer.h>
++#include <linux/gpio.h>
++static inline int sunxi_of_get_named_gpio(struct device_node *np, const char *prop, int idx)
++{
++	struct gpio_desc *d = fwnode_gpiod_get_index(of_fwnode_handle(np), prop, idx, GPIOD_ASIS, NULL);
++	return IS_ERR(d) ? PTR_ERR(d) : desc_to_gpio(d);
++}
++
++#include <linux/property.h>
++#include <linux/gpio/consumer.h>
+ /* SPDX-License-Identifier: GPL-2.0-or-later */
+ /* Copyright(c) 2020 - 2023 Allwinner Technology Co.,Ltd. All rights reserved. */
+ /**
+@@ -2216,7 +2228,7 @@
+ 			}
+ 			if (sunxi_hci->hsic_ctrl_flag) {
+ 				sunxi_hci->usb_host_hsic_rdy.gpio =
+-						of_get_named_gpio(usbc_np,
++						sunxi_of_get_named_gpio(usbc_np,
+ 							KEY_USB_HSIC_RDY_GPIO, 0);
+ 				if (gpio_is_valid(sunxi_hci->usb_host_hsic_rdy.gpio)) {
+ 					sunxi_hci->usb_host_hsic_rdy_valid = 1;
+@@ -2242,7 +2254,7 @@
+ 
+ 			if (sunxi_hci->usb_hsic_usb3503_flag) {
+ 				sunxi_hci->usb_hsic_hub_connect.gpio =
+-						of_get_named_gpio(usbc_np,
++						sunxi_of_get_named_gpio(usbc_np,
+ 							"usb_hsic_hub_connect_gpio", 0);
+ 				if (gpio_is_valid(sunxi_hci->usb_hsic_hub_connect.gpio)) {
+ 					sunxi_hci->usb_hsic_hub_connect_valid = 1;
+@@ -2254,7 +2266,7 @@
+ 
+ 
+ 				sunxi_hci->usb_hsic_int_n.gpio =
+-						of_get_named_gpio(usbc_np,
++						sunxi_of_get_named_gpio(usbc_np,
+ 							"usb_hsic_int_n_gpio", 0);
+ 				if (gpio_is_valid(sunxi_hci->usb_hsic_int_n.gpio)) {
+ 					sunxi_hci->usb_hsic_int_n_valid = 1;
+@@ -2266,7 +2278,7 @@
+ 
+ 
+ 				sunxi_hci->usb_hsic_reset_n.gpio =
+-						of_get_named_gpio(usbc_np,
++						sunxi_of_get_named_gpio(usbc_np,
+ 							"usb_hsic_reset_n_gpio", 0);
+ 				if (gpio_is_valid(sunxi_hci->usb_hsic_reset_n.gpio)) {
+ 					sunxi_hci->usb_hsic_reset_n_valid = 1;
+@@ -2310,7 +2322,7 @@
+ 	} else {
+ 		/* get drvvbus-en gpio */
+ 		sunxi_hci->drvvbus_en_gpio_set.gpio =
+-			of_get_named_gpio(usbc_np, KEY_USB_DRVVBUS_EN_GPIO, 0);
++			sunxi_of_get_named_gpio(usbc_np, KEY_USB_DRVVBUS_EN_GPIO, 0);
+ 		if (gpio_is_valid(sunxi_hci->drvvbus_en_gpio_set.gpio)) {
+ 			sunxi_hci->drvvbus_en_gpio_valid = 1;
+ 			sunxi_hci->drvvbus_en_type = USB_DRVVBUS_EN_TYPE_GPIO;
+@@ -2329,7 +2341,7 @@
+ 	} else {
+ 		/* get gma340-oe gpio */
+ 		sunxi_hci->gma340_oe_gpio_set.gpio =
+-			of_get_named_gpio(usbc_np, KEY_USB_GMA340_OE_GPIO, 0);
++			sunxi_of_get_named_gpio(usbc_np, KEY_USB_GMA340_OE_GPIO, 0);
+ 		if (gpio_is_valid(sunxi_hci->gma340_oe_gpio_set.gpio)) {
+ 			sunxi_hci->gma340_oe_gpio_valid = 1;
+ 		} else {
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/usb/host/sunxi-hci.h /tmp/bsp_new/bsp/drivers/usb/host/sunxi-hci.h
+--- a/bsp/drivers/usb/host/sunxi-hci.h	2026-12-11 23:35:29.934008103 +0000
++++ b/bsp/drivers/usb/host/sunxi-hci.h	2026-12-11 23:39:14.725088664 +0000
+@@ -22,7 +22,6 @@
+ 
+ #include <linux/io.h>
+ #include <linux/irq.h>
+-#include <linux/of_gpio.h>
+ #include <sunxi-gpio.h>
+ 
+ #include <linux/pm_wakeirq.h>
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/usb/sunxi_usb/include/sunxi_usb_board.h /tmp/bsp_new/bsp/drivers/usb/sunxi_usb/include/sunxi_usb_board.h
+--- a/bsp/drivers/usb/sunxi_usb/include/sunxi_usb_board.h	2026-12-11 23:35:29.934008103 +0000
++++ b/bsp/drivers/usb/sunxi_usb/include/sunxi_usb_board.h	2026-12-11 23:39:14.725088664 +0000
+@@ -18,7 +18,6 @@
+ #define __SUNXI_USB_BOARD_H__
+ 
+ #include "sunxi-gpio.h"
+-#include <linux/of_gpio.h>
+ #include <linux/regulator/consumer.h>
+ 
+ #if IS_ENABLED(CONFIG_DUAL_ROLE_USB_INTF)
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/usb/sunxi_usb/manager/usb_manager.c /tmp/bsp_new/bsp/drivers/usb/sunxi_usb/manager/usb_manager.c
+--- a/bsp/drivers/usb/sunxi_usb/manager/usb_manager.c	2026-12-11 23:35:29.934008103 +0000
++++ b/bsp/drivers/usb/sunxi_usb/manager/usb_manager.c	2026-12-11 23:43:31.076594420 +0000
+@@ -1,3 +1,15 @@
++#include <linux/of.h>
++#include <linux/property.h>
++#include <linux/gpio/consumer.h>
++#include <linux/gpio.h>
++static inline int sunxi_of_get_named_gpio(struct device_node *np, const char *prop, int idx)
++{
++	struct gpio_desc *d = fwnode_gpiod_get_index(of_fwnode_handle(np), prop, idx, GPIOD_ASIS, NULL);
++	return IS_ERR(d) ? PTR_ERR(d) : desc_to_gpio(d);
++}
++
++#include <linux/property.h>
++#include <linux/gpio/consumer.h>
+ /* SPDX-License-Identifier: GPL-2.0-or-later */
+ /* Copyright(c) 2020 - 2023 Allwinner Technology Co.,Ltd. All rights reserved. */
+ /*
+@@ -31,7 +43,6 @@
+ 
+ #include <linux/debugfs.h>
+ #include <linux/seq_file.h>
+-#include <linux/of_gpio.h>
+ #include <linux/regulator/consumer.h>
+ #include <linux/power_supply.h>
+ #include <linux/version.h>
+@@ -555,7 +566,7 @@
+ 			cfg->port.det_vbus.valid = 0;
+ 		} else {
+ 			/* get det vbus gpio */
+-			cfg->port.det_vbus.gpio_set.gpio = of_get_named_gpio(usbc_np, KEY_USB_DETVBUS_GPIO, 0);
++			cfg->port.det_vbus.gpio_set.gpio = sunxi_of_get_named_gpio(usbc_np, KEY_USB_DETVBUS_GPIO, 0);
+ 			if (gpio_is_valid(cfg->port.det_vbus.gpio_set.gpio)) {
+ 				cfg->port.det_vbus.valid = 1;
+ 				cfg->port.det_vbus_type = USB_DET_VBUS_TYPE_GPIO;
+@@ -591,7 +602,7 @@
+ 			cfg->port.id.valid = 0;
+ 		} else {
+ 			/* get id gpio */
+-			cfg->port.id.gpio_set.gpio = of_get_named_gpio(usbc_np, KEY_USB_ID_GPIO, 0);
++			cfg->port.id.gpio_set.gpio = sunxi_of_get_named_gpio(usbc_np, KEY_USB_ID_GPIO, 0);
+ 			if (gpio_is_valid(cfg->port.id.gpio_set.gpio)) {
+ 				cfg->port.id.valid = 1;
+ 				cfg->port.id_type = USB_ID_TYPE_GPIO;
+diff -ruN /tmp/bsp_base_ch/bsp/drivers/usb/typec/mux/sunxi-phy-switcher.c /tmp/bsp_new/bsp/drivers/usb/typec/mux/sunxi-phy-switcher.c
+--- a/bsp/drivers/usb/typec/mux/sunxi-phy-switcher.c	2026-12-11 23:51:34.883199148 +0000
++++ b/bsp/drivers/usb/typec/mux/sunxi-phy-switcher.c	2026-12-11 23:43:48.416831357 +0000
+@@ -1,3 +1,4 @@
++#include <linux/gpio/consumer.h>
+ // SPDX-License-Identifier: GPL-2.0+
+ /*
+  * Driver for mux/switch based on external phy for sunxi
+@@ -16,7 +17,6 @@
+ #include <linux/platform_device.h>
+ #include <linux/usb/typec_dp.h>
+ #include <linux/usb/typec_mux.h>
+-#include <linux/of_gpio.h>
+ #include <linux/phy/phy.h>
+ #include <dt-bindings/phy/phy.h>
+ #include <linux/extcon.h>
+@@ -35,9 +35,9 @@
+ 	/* for pd runtime machine delay */
+ 	u32 dp_configure_delay;
+ 
+-	int hpd_gpio;
+-	int auxp_gpio;
+-	int auxn_gpio;
++	struct gpio_desc *hpd_gpio;
++	struct gpio_desc *auxp_gpio;
++	struct gpio_desc *auxn_gpio;
+ 
+ 	bool hpd_status;
+ 	bool hpd_status_pre;
+@@ -213,8 +213,8 @@
+ 
+ static void phy_switcher_notify_hotplug_in(struct sunxi_phy_switcher *switcher)
+ {
+-	if (gpio_is_valid(switcher->hpd_gpio))
+-		gpio_set_value(switcher->hpd_gpio, MUX_HOUTPLUG_IN);
++	if (switcher->hpd_gpio)
++		gpiod_set_value(switcher->hpd_gpio, MUX_HOUTPLUG_IN);
+ 	else
+ 		pr_warn("hotplug gpio for phy mux not config yet\n");
+ 
+@@ -228,8 +228,8 @@
+ 
+ static void phy_switcher_notify_hotplug_out(struct sunxi_phy_switcher *switcher)
+ {
+-	if (gpio_is_valid(switcher->hpd_gpio))
+-		gpio_set_value(switcher->hpd_gpio, MUX_HOUTPLUG_OUT);
++	if (switcher->hpd_gpio)
++		gpiod_set_value(switcher->hpd_gpio, MUX_HOUTPLUG_OUT);
+ 	else
+ 		pr_warn("hotplug gpio for phy mux not config yet\n");
+ 
+@@ -252,27 +252,27 @@
+ 	switch (orientation) {
+ 	case TYPEC_ORIENTATION_NONE:
+ 		/* reset default aux pull up/down */
+-		if (gpio_is_valid(phy_switcher->auxp_gpio))
+-			gpio_set_value(phy_switcher->auxp_gpio, AUX_PULL_DOWN);
++		if ((phy_switcher->auxp_gpio))
++			gpiod_set_value(phy_switcher->auxp_gpio, AUX_PULL_DOWN);
+ 
+-		if (gpio_is_valid(phy_switcher->auxn_gpio))
+-			gpio_set_value(phy_switcher->auxn_gpio, AUX_PULL_UP);
++		if ((phy_switcher->auxn_gpio))
++			gpiod_set_value(phy_switcher->auxn_gpio, AUX_PULL_UP);
+ 		break;
+ 	case TYPEC_ORIENTATION_NORMAL:
+ 		/* set default aux pull up/down */
+-		if (gpio_is_valid(phy_switcher->auxp_gpio))
+-			gpio_set_value(phy_switcher->auxp_gpio, AUX_PULL_DOWN);
++		if ((phy_switcher->auxp_gpio))
++			gpiod_set_value(phy_switcher->auxp_gpio, AUX_PULL_DOWN);
+ 
+-		if (gpio_is_valid(phy_switcher->auxn_gpio))
+-			gpio_set_value(phy_switcher->auxn_gpio, AUX_PULL_UP);
++		if ((phy_switcher->auxn_gpio))
++			gpiod_set_value(phy_switcher->auxn_gpio, AUX_PULL_UP);
+ 		break;
+ 	case TYPEC_ORIENTATION_REVERSE:
+ 		/* invert aux pull up/down */
+-		if (gpio_is_valid(phy_switcher->auxp_gpio))
+-			gpio_set_value(phy_switcher->auxp_gpio, AUX_PULL_UP);
++		if ((phy_switcher->auxp_gpio))
++			gpiod_set_value(phy_switcher->auxp_gpio, AUX_PULL_UP);
+ 
+-		if (gpio_is_valid(phy_switcher->auxn_gpio))
+-			gpio_set_value(phy_switcher->auxn_gpio, AUX_PULL_DOWN);
++		if ((phy_switcher->auxn_gpio))
++			gpiod_set_value(phy_switcher->auxn_gpio, AUX_PULL_DOWN);
+ 		break;
+ 	}
+ 	phy_switcher->phy_mode = orientation | (phy_switcher->mode << 2) \
+@@ -436,33 +436,15 @@
+ 	phy_switcher->dev = dev;
+ 	dev_set_drvdata(dev, phy_switcher);
+ 
+-	sprintf(gpio_name, "hotplug");
+-	phy_switcher->hpd_gpio = of_get_named_gpio(node, gpio_name, 0);
+-	if (!gpio_is_valid(phy_switcher->hpd_gpio)) {
+-		pr_warn("get hotplug pin for phy mux failed, hotplug may be useless!\n");
+-	} else {
+-		/* init hotplug state to plugout */
+-		devm_gpio_request_one(dev, phy_switcher->hpd_gpio, GPIOF_OUT_INIT_LOW, gpio_name);
+-	}
+-
+-	/* default manual external pull up/down, auxp pull down and auxn pull up*/
+-	sprintf(gpio_name, "aux_p");
+-	phy_switcher->auxp_gpio = of_get_named_gpio(node, gpio_name, 0);
+-	if (!gpio_is_valid(phy_switcher->auxp_gpio)) {
+-		pr_warn("get aux_p pull external up/down pin for phy mux failed, may be useless!\n");
+-	} else {
+-		/* init hotplug state to plugout */
+-		devm_gpio_request_one(dev, phy_switcher->auxp_gpio, GPIOF_OUT_INIT_LOW, gpio_name);
+-	}
+-
+-	sprintf(gpio_name, "aux_n");
+-	phy_switcher->auxn_gpio = of_get_named_gpio(node, gpio_name, 0);
+-	if (!gpio_is_valid(phy_switcher->auxn_gpio)) {
+-		pr_warn("get aux_n pull external up/down pin for phy mux failed, may be useless!\n");
+-	} else {
+-		/* init hotplug state to plugout */
+-		devm_gpio_request_one(dev, phy_switcher->auxn_gpio, GPIOF_OUT_INIT_HIGH, gpio_name);
+-	}
++	phy_switcher->hpd_gpio = devm_gpiod_get_optional(dev, "hotplug", GPIOD_OUT_LOW);
++	if (IS_ERR(phy_switcher->hpd_gpio))
++		phy_switcher->hpd_gpio = NULL;
++	phy_switcher->auxp_gpio = devm_gpiod_get_optional(dev, "aux_p", GPIOD_OUT_LOW);
++	if (IS_ERR(phy_switcher->auxp_gpio))
++		phy_switcher->auxp_gpio = NULL;
++	phy_switcher->auxn_gpio = devm_gpiod_get_optional(dev, "aux_n", GPIOD_OUT_HIGH);
++	if (IS_ERR(phy_switcher->auxn_gpio))
++		phy_switcher->auxn_gpio = NULL;
+ 
+ 	phy_switcher->dp_phy = devm_phy_get(dev, "dp-phy");
+ 	if (IS_ERR_OR_NULL(phy_switcher->dp_phy)) {
+@@ -521,10 +503,10 @@
+ 		phy_switcher->hpd_status = true;
+ 		phy_switcher->hpd_status_pre = true;
+ 
+-		if (gpio_is_valid(phy_switcher->auxp_gpio))
+-			gpio_set_value(phy_switcher->auxp_gpio, AUX_PULL_DOWN);
+-		if (gpio_is_valid(phy_switcher->auxn_gpio))
+-			gpio_set_value(phy_switcher->auxn_gpio, AUX_PULL_UP);
++		if ((phy_switcher->auxp_gpio))
++			gpiod_set_value(phy_switcher->auxp_gpio, AUX_PULL_DOWN);
++		if ((phy_switcher->auxn_gpio))
++			gpiod_set_value(phy_switcher->auxn_gpio, AUX_PULL_UP);
+ 
+ 		phy_switcher->phy_mode = phy_switcher->orientation | (phy_switcher->mode << 2) | (MUX_HOUTPLUG_IN << 6);
+ 
+diff -ruN /tmp/bsp_base_ch/bsp/include/linux/of_gpio.h /tmp/bsp_new/bsp/include/linux/of_gpio.h
+--- a/bsp/include/linux/of_gpio.h	1970-01-01 01:00:00.000000000 +0100
++++ b/bsp/include/linux/of_gpio.h	2026-12-11 23:48:49.508942673 +0000
+@@ -0,0 +1,17 @@
++#ifndef _BSP_COMPAT_OF_GPIO_H
++#define _BSP_COMPAT_OF_GPIO_H
++#include <linux/of.h>
++#include <linux/property.h>
++#include <linux/gpio.h>
++#include <linux/gpio/consumer.h>
++
++static inline int of_get_named_gpio(struct device_node *np, const char *propname, int index)
++{
++	struct gpio_desc *d = fwnode_gpiod_get_index(of_fwnode_handle(np), propname, index, GPIOD_ASIS, NULL);
++	return IS_ERR(d) ? PTR_ERR(d) : desc_to_gpio(d);
++}
++static inline void gpio_set_value_cansleep(unsigned int gpio, int value)
++{
++	gpiod_set_value_cansleep(gpio_to_desc(gpio), value);
++}
++#endif
