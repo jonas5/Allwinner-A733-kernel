@@ -336,6 +336,20 @@ fi
 # 5d. Build & install out-of-tree kernel modules (aic8800, dwmac-sun60iw2, maxio, sunxi_reboot_fix)
 ci_build_and_install_modules "$MNT" "$BOARD_DIR"
 
+# 5d-bis. Ensure PowerVR rogue_36.56.104.183_v1.fw is packed into initramfs alongside powervr.ko
+if [ -f "$MNT/lib/firmware/powervr/rogue_36.56.104.183_v1.fw" ] && [ -d "$MNT/etc/initramfs-tools" ]; then
+  sudo mkdir -p "$MNT/etc/initramfs-tools/hooks"
+  sudo tee "$MNT/etc/initramfs-tools/hooks/powervr-fw" >/dev/null << 'PVRHOOK_EOF'
+#!/bin/sh
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0;; esac
+. /usr/share/initramfs-tools/hook-functions
+[ -f /lib/firmware/powervr/rogue_36.56.104.183_v1.fw ] && copy_file firmware /lib/firmware/powervr/rogue_36.56.104.183_v1.fw
+PVRHOOK_EOF
+  sudo chmod 0755 "$MNT/etc/initramfs-tools/hooks/powervr-fw"
+fi
+
 # 5e. Rebuild initramfs so initrd includes hardened out-of-tree modules & clean plymouth state
 KMOD_DIR=$(find "$MNT/lib/modules" -maxdepth 1 -mindepth 1 -type d | head -n 1 || true)
 KVER_DIR=$(basename "${KMOD_DIR:-}")
