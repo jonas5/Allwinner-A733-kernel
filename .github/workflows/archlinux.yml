@@ -9,7 +9,7 @@ on:
       board:
         description: "Target Board"
         required: true
-        default: "all"
+        default: "minimal"
         type: choice
         options:
           - all
@@ -20,13 +20,10 @@ on:
       flavour:
         description: "Flavour / Edition"
         required: true
-        default: "all"
+        default: "minimal"
         type: choice
         options:
-          - all
           - minimal
-          - server
-          - desktop-xfce
       tag_name:
         description: "Release tag (auto-generated per board if empty)"
         required: false
@@ -55,7 +52,7 @@ jobs:
             echo 'boards=["${{ inputs.board }}"]' >> "$GITHUB_OUTPUT"
           fi
           if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.flavour || 'all' }}" = "all" ]; then
-            echo 'flavours=["minimal","server","desktop-xfce"]' >> "$GITHUB_OUTPUT"
+            echo 'flavours=["minimal"]' >> "$GITHUB_OUTPUT"
           else
             echo 'flavours=["${{ inputs.flavour }}"]' >> "$GITHUB_OUTPUT"
           fi
@@ -148,7 +145,7 @@ jobs:
           cp -f boards/${{ steps.boardcfg.outputs.dir }}/patches/kernel/*.patch orangepi-build/external/patch/kernel/sun60iw2-next/
           cp -f boards/${{ steps.boardcfg.outputs.dir }}/patches/bsp/*.patch orangepi-build/external/patch/kernel/sun60iw2-next-bsp/
           mkdir -p orangepi-build/external/config/kernel
-          cp -f a733-allwinner-kernel/config/a733_linux6.18_defconfig orangepi-build/external/config/kernel/linux-sun60iw2-next-a733.config
+          cp -f a733-allwinner-kernel/config/a733_linux7.4_defconfig orangepi-build/external/config/kernel/linux-sun60iw2-next-a733.config
 
           ARCH_UBOOT_TMP="${RUNNER_TEMP:-/tmp}/arch_uboot_deb"
           rm -rf "$ARCH_UBOOT_TMP"

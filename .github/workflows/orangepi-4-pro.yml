@@ -22,8 +22,6 @@ on:
         type: choice
         options:
           - minimal
-          - server
-          - desktop-xfce
       tag_name:
         description: "Release tag (auto-generated if empty)"
         required: false
@@ -82,7 +80,7 @@ jobs:
           cp -f boards/orangepi-4-pro/patches/kernel/*.patch orangepi-build/external/patch/kernel/sun60iw2-next/
           cp -f boards/orangepi-4-pro/patches/bsp/*.patch orangepi-build/external/patch/kernel/sun60iw2-next-bsp/
           mkdir -p orangepi-build/external/config/kernel
-          cp -f a733-allwinner-kernel/config/a733_linux6.18_defconfig orangepi-build/external/config/kernel/linux-sun60iw2-next-a733.config
+          cp -f a733-allwinner-kernel/config/a733_linux7.4_defconfig orangepi-build/external/config/kernel/linux-sun60iw2-next-a733.config
 
           BUILD_MINIMAL="no"
           BUILD_DESKTOP="no"
