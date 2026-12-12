@@ -49,7 +49,7 @@ index 3674a3b..b3e18c2 100755
 -REVISION="1.1.0"
 +REVISION="1.2.0"
 diff --git a/external/config/sources/families/sun60iw2.conf b/external/config/sources/families/sun60iw2.conf
-index 8a88ba9..7bbe247 100644
+index 8a88ba9..98987fb 100644
 --- a/external/config/sources/families/sun60iw2.conf
 +++ b/external/config/sources/families/sun60iw2.conf
 @@ -52,8 +52,84 @@ case $BRANCH in
@@ -68,6 +68,7 @@ index 8a88ba9..7bbe247 100644
 +		else
 +			KERNELSOURCE="https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git"
 +		fi
++
 +		KERNELBRANCH="tag:v7.4-rc6"
 +		KERNEL_USE_GCC='> 8.0'
 +		LINUXCONFIG="linux-sun60iw2-next"
