@@ -163,7 +163,8 @@ ci_build_and_install_modules() {
   kdir_sym=$(find orangepi-build/kernel -maxdepth 2 -name Module.symvers 2>/dev/null | head -n 1 || true)
   local cross_prefix="aarch64-linux-gnu-"
   local opb_gcc
-  opb_gcc=$(find "$(pwd)/orangepi-build/toolchains" -type f -name 'aarch64-none-linux-gnu-gcc' 2>/dev/null | head -n 1 || true)
+  opb_gcc=$(find "$(pwd)/orangepi-build/toolchains" -path '*gcc-arm-9.2*' -type f -name 'aarch64-none-linux-gnu-gcc' 2>/dev/null | head -n 1 || true)
+  [ -z "$opb_gcc" ] && opb_gcc=$(find "$(pwd)/orangepi-build/toolchains" -type f -name 'aarch64-none-linux-gnu-gcc' 2>/dev/null | head -n 1 || true)
   if [ -n "$opb_gcc" ]; then
     cross_prefix="$(dirname "$opb_gcc")/aarch64-none-linux-gnu-"
   fi
