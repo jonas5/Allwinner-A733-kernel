@@ -21,7 +21,7 @@ diff --git a/arch/arm64/boot/dts/allwinner/sun60i-a733-orangepi-4-pro.dts b/arch
  	sd-uhs-ddr50;
 @@ -3033,8 +3033,8 @@
  	pinctrl-1 = <&gmac0_pins_sleep>;
- 	pinctrl-names = default, sleep;
+ 	pinctrl-names = "default", "sleep";
  	aw,soc-phy-clk-en;
 -	tx-delay = <12>;
 -	rx-delay = <10>;
@@ -29,4 +29,4 @@ diff --git a/arch/arm64/boot/dts/allwinner/sun60i-a733-orangepi-4-pro.dts b/arch
 +	rx-delay = <18>;
  	dwmac3v3-supply = <&reg_dc1sw2>;
  	phy3v3-supply = <&reg_dc1sw1>;
- 	status = okay;
+ 	status = "okay";

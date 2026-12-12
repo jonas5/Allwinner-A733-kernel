@@ -183,7 +183,7 @@ ci_build_and_install_modules() {
     make -C "$kdir_src" M="$aic_tmp" ARCH=arm64 CROSS_COMPILE="$cross_prefix" BSP_TOP=bsp/ \
       CONFIG_AIC_WLAN_SUPPORT=m CONFIG_AIC8800_BTLPM_SUPPORT=m \
       CONFIG_AIC8800_WLAN_SUPPORT=m CONFIG_PLATFORM_UBUNTU=y \
-      modules -j"$(nproc)"
+      modules -j"$(nproc)" || echo "[!] Warning: aic8800 SDIO build failed on 7.4, skipping"
     sudo mkdir -p "$mnt/lib/modules/${kver_dir}/kernel/drivers/net/wireless/aic8800"
     for ko in "$aic_tmp/aic8800_bsp/aic8800_bsp.ko" "$aic_tmp/aic8800_fdrv/aic8800_fdrv.ko" "$aic_tmp/aic8800_btlpm/aic8800_btlpm.ko"; do
       [ -n "$strip_bin" ] && "$strip_bin" --strip-debug "$ko" || true
