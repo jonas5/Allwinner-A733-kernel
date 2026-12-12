@@ -472,13 +472,7 @@ if [ -d "$MNT/lib/modules" ]; then
   sha256sum "$MOD_TAR" > "${MOD_TAR}.sha256"
   ls -lh "$MOD_TAR" "${MOD_TAR}.sha256"
 fi
-for deb in orangepi-build/output/debs/linux-image-next-*.deb orangepi-build/output/debs/linux-headers-next-*.deb; do
-  [ -f "$deb" ] || continue
-  case "$deb" in
-    *-dbg_*) continue ;;
-  esac
-  cp -f "$deb" .
-done
+ci_copy_versioned_kernel_debs "${KVER_RAW}"
 
 # 7. Unmount cleanly & compress with sudo xz
 sync
