@@ -1,4 +1,4 @@
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/bus/sunxi-nsi.c /tmp/bsp_new/bsp/drivers/bus/sunxi-nsi.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/bus/sunxi-nsi.c /tmp/b_new_ch/bsp/drivers/bus/sunxi-nsi.c
 --- a/bsp/drivers/bus/sunxi-nsi.c	2026-12-11 23:35:29.694004810 +0000
 +++ b/bsp/drivers/bus/sunxi-nsi.c	2026-12-11 23:39:14.733088774 +0000
 @@ -1808,7 +1808,7 @@
@@ -10,7 +10,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/bus/sunxi-nsi.c /tmp/bsp_new/bsp/drivers/
  
  	pbufi = buffer;
  	while (*pbufi != ' ') /* find the first argument */
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/clk/sunxi-ng/ccu-ddr.c /tmp/bsp_new/bsp/drivers/clk/sunxi-ng/ccu-ddr.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/clk/sunxi-ng/ccu-ddr.c /tmp/b_new_ch/bsp/drivers/clk/sunxi-ng/ccu-ddr.c
 --- a/bsp/drivers/clk/sunxi-ng/ccu-ddr.c	2026-12-11 23:35:29.694004810 +0000
 +++ b/bsp/drivers/clk/sunxi-ng/ccu-ddr.c	2026-12-11 23:39:14.741088883 +0000
 @@ -179,9 +179,17 @@
@@ -32,7 +32,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/clk/sunxi-ng/ccu-ddr.c /tmp/bsp_new/bsp/d
  	.set_rate = sunxi_ddr_clk_set_rate,
  };
  
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/clk/sunxi-ng/ccu_div.c /tmp/bsp_new/bsp/drivers/clk/sunxi-ng/ccu_div.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/clk/sunxi-ng/ccu_div.c /tmp/b_new_ch/bsp/drivers/clk/sunxi-ng/ccu_div.c
 --- a/bsp/drivers/clk/sunxi-ng/ccu_div.c	2026-12-11 23:35:29.702004919 +0000
 +++ b/bsp/drivers/clk/sunxi-ng/ccu_div.c	2026-12-11 23:39:14.741088883 +0000
 @@ -22,10 +22,19 @@
@@ -59,7 +59,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/clk/sunxi-ng/ccu_div.c /tmp/bsp_new/bsp/d
  
  	if (cd->common.features & CCU_FEATURE_FIXED_POSTDIV)
  		rate /= cd->fixed_post_div;
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/clk/sunxi-ng/ccu_gate.c /tmp/bsp_new/bsp/drivers/clk/sunxi-ng/ccu_gate.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/clk/sunxi-ng/ccu_gate.c /tmp/b_new_ch/bsp/drivers/clk/sunxi-ng/ccu_gate.c
 --- a/bsp/drivers/clk/sunxi-ng/ccu_gate.c	2026-12-11 23:35:29.702004919 +0000
 +++ b/bsp/drivers/clk/sunxi-ng/ccu_gate.c	2026-12-11 23:39:14.741088883 +0000
 @@ -326,11 +326,19 @@
@@ -83,7 +83,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/clk/sunxi-ng/ccu_gate.c /tmp/bsp_new/bsp/
  	.set_rate	= ccu_gate_set_rate,
  	.recalc_rate	= ccu_gate_recalc_rate,
  	.init		= ccu_gate_init,
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/clk/sunxi-ng/ccu_nk.c /tmp/bsp_new/bsp/drivers/clk/sunxi-ng/ccu_nk.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/clk/sunxi-ng/ccu_nk.c /tmp/b_new_ch/bsp/drivers/clk/sunxi-ng/ccu_nk.c
 --- a/bsp/drivers/clk/sunxi-ng/ccu_nk.c	2026-12-11 23:35:29.706004974 +0000
 +++ b/bsp/drivers/clk/sunxi-ng/ccu_nk.c	2026-12-11 23:39:14.741088883 +0000
 @@ -176,13 +176,21 @@
@@ -109,7 +109,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/clk/sunxi-ng/ccu_nk.c /tmp/bsp_new/bsp/dr
  	.set_rate	= ccu_nk_set_rate,
  	.init		= ccu_nk_init,
  };
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/clk/sunxi-ng/ccu_nkmp.c /tmp/bsp_new/bsp/drivers/clk/sunxi-ng/ccu_nkmp.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/clk/sunxi-ng/ccu_nkmp.c /tmp/b_new_ch/bsp/drivers/clk/sunxi-ng/ccu_nkmp.c
 --- a/bsp/drivers/clk/sunxi-ng/ccu_nkmp.c	2026-12-11 23:35:29.706004974 +0000
 +++ b/bsp/drivers/clk/sunxi-ng/ccu_nkmp.c	2026-12-11 23:39:14.741088883 +0000
 @@ -319,13 +319,21 @@
@@ -135,7 +135,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/clk/sunxi-ng/ccu_nkmp.c /tmp/bsp_new/bsp/
  	.set_rate	= ccu_nkmp_set_rate,
  	.init		= ccu_nkmp_init,
  };
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/clk/sunxi-ng/ccu_nm.c /tmp/bsp_new/bsp/drivers/clk/sunxi-ng/ccu_nm.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/clk/sunxi-ng/ccu_nm.c /tmp/b_new_ch/bsp/drivers/clk/sunxi-ng/ccu_nm.c
 --- a/bsp/drivers/clk/sunxi-ng/ccu_nm.c	2026-12-11 23:35:29.706004974 +0000
 +++ b/bsp/drivers/clk/sunxi-ng/ccu_nm.c	2026-12-11 23:39:14.741088883 +0000
 @@ -344,13 +344,21 @@
@@ -161,7 +161,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/clk/sunxi-ng/ccu_nm.c /tmp/bsp_new/bsp/dr
  	.set_rate	= ccu_nm_set_rate,
  	.init		= ccu_nm_init,
  };
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/cpufreq/sun50i-cpufreq-nvmem.c /tmp/bsp_new/bsp/drivers/cpufreq/sun50i-cpufreq-nvmem.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/cpufreq/sun50i-cpufreq-nvmem.c /tmp/b_new_ch/bsp/drivers/cpufreq/sun50i-cpufreq-nvmem.c
 --- a/bsp/drivers/cpufreq/sun50i-cpufreq-nvmem.c	2026-12-11 23:35:29.706004974 +0000
 +++ b/bsp/drivers/cpufreq/sun50i-cpufreq-nvmem.c	2026-12-11 23:42:49.224022457 +0000
 @@ -380,7 +380,7 @@
@@ -173,7 +173,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/cpufreq/sun50i-cpufreq-nvmem.c /tmp/bsp_n
  
  	return ret;
  }
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/devfreq/sun55iw3-devfreq.c /tmp/bsp_new/bsp/drivers/devfreq/sun55iw3-devfreq.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/devfreq/sun55iw3-devfreq.c /tmp/b_new_ch/bsp/drivers/devfreq/sun55iw3-devfreq.c
 --- a/bsp/drivers/devfreq/sun55iw3-devfreq.c	2026-12-11 23:35:29.706004974 +0000
 +++ b/bsp/drivers/devfreq/sun55iw3-devfreq.c	2026-12-11 23:43:31.076594420 +0000
 @@ -1,3 +1,4 @@
@@ -189,8 +189,8 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/devfreq/sun55iw3-devfreq.c /tmp/bsp_new/b
  //#include "../crashdump/sunxi-crashdump.h"
  
  #if IS_ENABLED(CONFIG_ARCH_SUN65IW1)
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/panel/panel-dsi.c /tmp/bsp_new/bsp/drivers/drm/panel/panel-dsi.c
---- a/bsp/drivers/drm/panel/panel-dsi.c	2026-12-11 23:51:34.891199257 +0000
+diff -ruN /tmp/b_base_ch/bsp/drivers/drm/panel/panel-dsi.c /tmp/b_new_ch/bsp/drivers/drm/panel/panel-dsi.c
+--- a/bsp/drivers/drm/panel/panel-dsi.c	2026-12-12 19:42:28.171335740 +0000
 +++ b/bsp/drivers/drm/panel/panel-dsi.c	2026-12-11 23:42:49.232022566 +0000
 @@ -19,6 +19,7 @@
  #include <video/videomode.h>
@@ -231,8 +231,8 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/panel/panel-dsi.c /tmp/bsp_new/bsp/dr
  
  	/* Give the dev of panel-dsi to virtual-panel to obtain backlight,
  	 * After obtaining it, restore the dev of virtual-panel.
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/phy/sunxi_dsi_combophy.c /tmp/bsp_new/bsp/drivers/drm/phy/sunxi_dsi_combophy.c
---- a/bsp/drivers/drm/phy/sunxi_dsi_combophy.c	2026-12-11 23:51:34.891199257 +0000
+diff -ruN /tmp/b_base_ch/bsp/drivers/drm/phy/sunxi_dsi_combophy.c /tmp/b_new_ch/bsp/drivers/drm/phy/sunxi_dsi_combophy.c
+--- a/bsp/drivers/drm/phy/sunxi_dsi_combophy.c	2026-12-12 19:42:28.171335740 +0000
 +++ b/bsp/drivers/drm/phy/sunxi_dsi_combophy.c	2026-12-11 23:39:14.741088883 +0000
 @@ -157,11 +157,19 @@
  
@@ -255,8 +255,8 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/phy/sunxi_dsi_combophy.c /tmp/bsp_new
  	.set_rate	= sunxi_displl_clk_set_rate,
  };
  
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_device/hardware/lowlevel_de/sunxi_de.c /tmp/bsp_new/bsp/drivers/drm/sunxi_device/hardware/lowlevel_de/sunxi_de.c
---- a/bsp/drivers/drm/sunxi_device/hardware/lowlevel_de/sunxi_de.c	2026-12-11 23:51:34.911199530 +0000
+diff -ruN /tmp/b_base_ch/bsp/drivers/drm/sunxi_device/hardware/lowlevel_de/sunxi_de.c /tmp/b_new_ch/bsp/drivers/drm/sunxi_device/hardware/lowlevel_de/sunxi_de.c
+--- a/bsp/drivers/drm/sunxi_device/hardware/lowlevel_de/sunxi_de.c	2026-12-12 19:42:28.187335957 +0000
 +++ b/bsp/drivers/drm/sunxi_device/hardware/lowlevel_de/sunxi_de.c	2026-12-11 23:43:31.076594420 +0000
 @@ -1,3 +1,5 @@
 +#include <linux/seq_file.h>
@@ -272,8 +272,8 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_device/hardware/lowlevel_de/sun
  #include <linux/devfreq.h>
  #endif
  #include <linux/pm_opp.h>
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_device/hardware/lowlevel_edp/trilinear_dp14/trilinear_dp14.c /tmp/bsp_new/bsp/drivers/drm/sunxi_device/hardware/lowlevel_edp/trilinear_dp14/trilinear_dp14.c
---- a/bsp/drivers/drm/sunxi_device/hardware/lowlevel_edp/trilinear_dp14/trilinear_dp14.c	2026-12-11 23:51:34.915199584 +0000
+diff -ruN /tmp/b_base_ch/bsp/drivers/drm/sunxi_device/hardware/lowlevel_edp/trilinear_dp14/trilinear_dp14.c /tmp/b_new_ch/bsp/drivers/drm/sunxi_device/hardware/lowlevel_edp/trilinear_dp14/trilinear_dp14.c
+--- a/bsp/drivers/drm/sunxi_device/hardware/lowlevel_edp/trilinear_dp14/trilinear_dp14.c	2026-12-12 19:42:28.191336012 +0000
 +++ b/bsp/drivers/drm/sunxi_device/hardware/lowlevel_edp/trilinear_dp14/trilinear_dp14.c	2026-12-11 23:42:49.228022512 +0000
 @@ -15,7 +15,6 @@
  #include <linux/pinctrl/consumer.h>
@@ -283,9 +283,9 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_device/hardware/lowlevel_edp/tr
  #include <linux/gpio.h>
  #include <linux/moduleparam.h>
  #include <linux/phy/phy.h>
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_crtc.c /tmp/bsp_new/bsp/drivers/drm/sunxi_drm_crtc.c
---- a/bsp/drivers/drm/sunxi_drm_crtc.c	2026-12-11 23:51:34.923199694 +0000
-+++ b/bsp/drivers/drm/sunxi_drm_crtc.c	2026-12-11 23:44:02.761027340 +0000
+diff -ruN /tmp/b_base_ch/bsp/drivers/drm/sunxi_drm_crtc.c /tmp/b_new_ch/bsp/drivers/drm/sunxi_drm_crtc.c
+--- a/bsp/drivers/drm/sunxi_drm_crtc.c	2026-12-12 19:42:28.199336121 +0000
++++ b/bsp/drivers/drm/sunxi_drm_crtc.c	2026-12-12 19:41:45.542755240 +0000
 @@ -537,7 +537,7 @@
  	struct display_channel_state *old_cstate = to_display_channel_state(old_state);
  #else
@@ -311,7 +311,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_crtc.c /tmp/bsp_new/bsp/dri
  {
  	struct drm_plane_state *new_state = drm_atomic_get_new_plane_state(state,
  									   plane);
-@@ -1003,27 +1003,20 @@
+@@ -1003,27 +1003,21 @@
  	kfree(cstate);
  }
  
@@ -334,6 +334,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_crtc.c /tmp/bsp_new/bsp/dri
 +		return NULL;
  	}
  
++	__drm_atomic_helper_plane_state_init(&state->base, plane);
  	/* prepare for pqd */
  	state->frontend_blob = drm_property_create_blob(plane->dev, sizeof(struct de_frontend_data), NULL);
  
@@ -341,7 +342,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_crtc.c /tmp/bsp_new/bsp/dri
  	for (i = 0; i < MAX_LAYER_NUM_PER_CHN - 1; i++) {
  		state->alpha[i] = DRM_BLEND_ALPHA_OPAQUE;
  		state->pixel_blend_mode[i] = DRM_MODE_BLEND_PREMULTI;
-@@ -1033,6 +1026,7 @@
+@@ -1033,6 +1027,7 @@
  	state->color_range = DE_COLOR_RANGE_DEFAULT;
  	state->fake_layer0 = false;
  	state->layer_id = COMMIT_ALL_LAYER;
@@ -349,7 +350,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_crtc.c /tmp/bsp_new/bsp/dri
  }
  
  static bool sunxi_plane_format_mod_supported(struct drm_plane *plane, u32 format, u64 modifier)
-@@ -1061,7 +1055,7 @@
+@@ -1061,7 +1056,7 @@
  	.update_plane = drm_atomic_helper_update_plane,
  	.disable_plane = drm_atomic_helper_disable_plane,
  	.destroy = drm_plane_cleanup,
@@ -358,7 +359,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_crtc.c /tmp/bsp_new/bsp/dri
  	.atomic_duplicate_state = sunxi_atomic_plane_duplicate_state,
  	.atomic_destroy_state = sunxi_atomic_plane_destroy_state,
  	.atomic_set_property = sunxi_atomic_plane_set_property,
-@@ -1764,13 +1758,13 @@
+@@ -1764,13 +1759,13 @@
  	kfree(state);
  }
  
@@ -375,7 +376,11 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_crtc.c /tmp/bsp_new/bsp/dri
  	state->px_fmt_space = DE_FORMAT_SPACE_RGB;
  	state->yuv_sampling = DE_YUV444;
  	state->eotf = DE_EOTF_BT709;
-@@ -1786,7 +1780,7 @@
+@@ -1783,10 +1778,11 @@
+ 	state->excfg.saturation = 50;
+ 	state->excfg.hue = scrtc->hue_default_value;
+ 
++	__drm_atomic_helper_crtc_state_init(&state->base, crtc);
  	/* prepare for pqd */
  	state->backend_blob = drm_property_create_blob(crtc->dev, sizeof(struct de_backend_data), NULL);
  
@@ -384,7 +389,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_crtc.c /tmp/bsp_new/bsp/dri
  }
  
  u64 sunxi_get_fpsraw_and_vblankcnt(struct drm_crtc *crtc)
-@@ -1866,7 +1860,7 @@
+@@ -1866,7 +1862,7 @@
  
  #else
  static void sunxi_crtc_atomic_enable(struct drm_crtc *crtc,
@@ -393,7 +398,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_crtc.c /tmp/bsp_new/bsp/dri
  #endif
  {
  	//struct sunxi_drm_private *pri = to_sunxi_drm_private(crtc->dev);
-@@ -1954,7 +1948,7 @@
+@@ -1954,7 +1950,7 @@
  
  #else
  static void sunxi_crtc_atomic_disable(struct drm_crtc *crtc,
@@ -402,7 +407,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_crtc.c /tmp/bsp_new/bsp/dri
  #endif
  
  {
-@@ -2006,7 +2000,7 @@
+@@ -2006,7 +2002,7 @@
  
  #else
  static void sunxi_crtc_atomic_begin(struct drm_crtc *crtc,
@@ -411,7 +416,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_crtc.c /tmp/bsp_new/bsp/dri
  #endif
  {
  	struct sunxi_drm_crtc *scrtc = to_sunxi_crtc(crtc);
-@@ -2044,7 +2038,7 @@
+@@ -2044,7 +2040,7 @@
  				    struct drm_crtc_state *old_state)
  #else
  static void sunxi_crtc_atomic_flush(struct drm_crtc *crtc,
@@ -420,7 +425,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_crtc.c /tmp/bsp_new/bsp/dri
  #endif
  {
  	struct sunxi_drm_crtc *scrtc = to_sunxi_crtc(crtc);
-@@ -2174,15 +2168,15 @@
+@@ -2174,15 +2170,15 @@
  				      struct drm_crtc_state *state)
  {
  	struct drm_crtc_state *crtc_state = state;
@@ -439,7 +444,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_crtc.c /tmp/bsp_new/bsp/dri
  #endif
  	struct sunxi_drm_crtc *scrtc = to_sunxi_crtc(crtc);
  	struct sunxi_crtc_state *scrtc_state = to_sunxi_crtc_state(crtc_state);
-@@ -2269,7 +2263,7 @@
+@@ -2269,7 +2265,7 @@
  	.set_config = drm_atomic_helper_set_config,
  	.page_flip = drm_atomic_helper_page_flip,
  	.destroy = drm_crtc_cleanup,
@@ -448,8 +453,8 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_crtc.c /tmp/bsp_new/bsp/dri
  	.atomic_print_state = sunxi_crtc_atomic_print_state,
  	.atomic_duplicate_state = sunxi_crtc_duplicate_state,
  	.atomic_destroy_state = sunxi_crtc_destroy_state,
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_drv.c /tmp/bsp_new/bsp/drivers/drm/sunxi_drm_drv.c
---- a/bsp/drivers/drm/sunxi_drm_drv.c	2026-12-11 23:51:34.923199694 +0000
+diff -ruN /tmp/b_base_ch/bsp/drivers/drm/sunxi_drm_drv.c /tmp/b_new_ch/bsp/drivers/drm/sunxi_drm_drv.c
+--- a/bsp/drivers/drm/sunxi_drm_drv.c	2026-12-12 19:42:28.199336121 +0000
 +++ b/bsp/drivers/drm/sunxi_drm_drv.c	2026-12-11 23:43:48.416831357 +0000
 @@ -1,3 +1,5 @@
 +#include <linux/seq_file.h>
@@ -539,9 +544,9 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_drv.c /tmp/bsp_new/bsp/driv
  		struct drm_connector **tmp;
  
  		tmp = krealloc(connectors, (connector_count + 1) * sizeof(*connectors), GFP_KERNEL);
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_dsi.c /tmp/bsp_new/bsp/drivers/drm/sunxi_drm_dsi.c
---- a/bsp/drivers/drm/sunxi_drm_dsi.c	2026-12-11 23:51:34.927199748 +0000
-+++ b/bsp/drivers/drm/sunxi_drm_dsi.c	2026-12-11 23:43:48.416831357 +0000
+diff -ruN /tmp/b_base_ch/bsp/drivers/drm/sunxi_drm_dsi.c /tmp/b_new_ch/bsp/drivers/drm/sunxi_drm_dsi.c
+--- a/bsp/drivers/drm/sunxi_drm_dsi.c	2026-12-12 19:42:28.199336121 +0000
++++ b/bsp/drivers/drm/sunxi_drm_dsi.c	2026-12-12 19:41:45.546755295 +0000
 @@ -34,7 +34,7 @@
  #include <drm/drm_probe_helper.h>
  #include <drm/drm_simple_kms_helper.h>
@@ -569,17 +574,18 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_dsi.c /tmp/bsp_new/bsp/driv
  {
  	struct sunxi_drm_dsi *dsi = encoder_to_sunxi_drm_dsi(encoder);
  	struct sunxi_crtc_state *scrtc_state = to_sunxi_crtc_state(encoder->crtc->state);
-@@ -1601,6 +1601,9 @@
+@@ -1601,6 +1601,10 @@
  	return ret;
  }
  
 +
 +static const struct drm_encoder_funcs sunxi_simple_encoder_funcs = {
++	.destroy = drm_encoder_cleanup,
 +};
  static int sunxi_drm_dsi_bind(struct device *dev, struct device *master, void *data)
  {
  	struct sunxi_drm_dsi *dsi = dev_get_drvdata(dev);
-@@ -1645,7 +1648,7 @@
+@@ -1645,7 +1649,7 @@
  	}
  
  	drm_encoder_helper_add(&sdrm->encoder, &sunxi_dsi_encoder_helper_funcs);
@@ -588,9 +594,9 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_dsi.c /tmp/bsp_new/bsp/driv
  	if (ret) {
  		DRM_ERROR("Couldn't initialise the encoder for tcon %d\n", tcon_id);
  		goto ERR_GROUP;
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_edp.c /tmp/bsp_new/bsp/drivers/drm/sunxi_drm_edp.c
---- a/bsp/drivers/drm/sunxi_drm_edp.c	2026-12-11 23:51:34.927199748 +0000
-+++ b/bsp/drivers/drm/sunxi_drm_edp.c	2026-12-11 23:43:48.420831411 +0000
+diff -ruN /tmp/b_base_ch/bsp/drivers/drm/sunxi_drm_edp.c /tmp/b_new_ch/bsp/drivers/drm/sunxi_drm_edp.c
+--- a/bsp/drivers/drm/sunxi_drm_edp.c	2026-12-12 19:42:28.199336121 +0000
++++ b/bsp/drivers/drm/sunxi_drm_edp.c	2026-12-12 19:41:45.546755295 +0000
 @@ -19,7 +19,6 @@
  #include <linux/of_address.h>
  #include <linux/of_device.h>
@@ -617,12 +623,13 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_edp.c /tmp/bsp_new/bsp/driv
  {
  	struct drm_crtc *crtc = encoder->crtc;
  	struct sunxi_drm_edp *drm_edp = drm_encoder_to_sunxi_drm_edp(encoder);
-@@ -3651,13 +3650,16 @@
+@@ -3651,13 +3650,17 @@
  	drm_object_attach_property(&connector->base, private->prop_color_depth, DISP_DATA_8BITS);
  }
  
 +
 +static const struct drm_encoder_funcs sunxi_simple_encoder_funcs = {
++	.destroy = drm_encoder_cleanup,
 +};
  static int sunxi_edp_init_drm(struct sunxi_drm_edp *drm_edp)
  {
@@ -635,8 +642,8 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_edp.c /tmp/bsp_new/bsp/driv
  	if (ret) {
  		DRM_ERROR("Couldn't initialise the encoder for tcon %d\n", drm_edp->sdrm.tcon_id);
  		return ret;
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_gem.c /tmp/bsp_new/bsp/drivers/drm/sunxi_drm_gem.c
---- a/bsp/drivers/drm/sunxi_drm_gem.c	2026-12-11 23:51:34.927199748 +0000
+diff -ruN /tmp/b_base_ch/bsp/drivers/drm/sunxi_drm_gem.c /tmp/b_new_ch/bsp/drivers/drm/sunxi_drm_gem.c
+--- a/bsp/drivers/drm/sunxi_drm_gem.c	2026-12-12 19:42:28.203336176 +0000
 +++ b/bsp/drivers/drm/sunxi_drm_gem.c	2026-12-11 23:42:49.224022457 +0000
 @@ -13,7 +13,8 @@
  #include <linux/dma-buf.h>
@@ -648,9 +655,9 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_gem.c /tmp/bsp_new/bsp/driv
  #include <drm/drm_gem.h>
  #include <drm/drm_prime.h>
  
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_hdmi.c /tmp/bsp_new/bsp/drivers/drm/sunxi_drm_hdmi.c
---- a/bsp/drivers/drm/sunxi_drm_hdmi.c	2026-12-11 23:51:34.927199748 +0000
-+++ b/bsp/drivers/drm/sunxi_drm_hdmi.c	2026-12-11 23:43:48.420831411 +0000
+diff -ruN /tmp/b_base_ch/bsp/drivers/drm/sunxi_drm_hdmi.c /tmp/b_new_ch/bsp/drivers/drm/sunxi_drm_hdmi.c
+--- a/bsp/drivers/drm/sunxi_drm_hdmi.c	2026-12-12 19:42:28.203336176 +0000
++++ b/bsp/drivers/drm/sunxi_drm_hdmi.c	2026-12-12 19:41:45.550755349 +0000
 @@ -2436,7 +2436,7 @@
   * drm sunxi hdmi encoder helper functions
   ******************************************************************************/
@@ -669,17 +676,18 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_hdmi.c /tmp/bsp_new/bsp/dri
  {
  	struct sunxi_drm_hdmi *hdmi = drm_encoder_to_hdmi(encoder);
  	struct drm_crtc *crtc = encoder->crtc;
-@@ -3334,6 +3334,9 @@
+@@ -3334,6 +3334,10 @@
  	return 0;
  }
  
 +
 +static const struct drm_encoder_funcs sunxi_simple_encoder_funcs = {
++	.destroy = drm_encoder_cleanup,
 +};
  static int _sunxi_hdmi_init_drm(struct sunxi_drm_hdmi *hdmi)
  {
  	int ret = 0;
-@@ -3351,7 +3354,7 @@
+@@ -3351,7 +3355,7 @@
  
  	/* drm encoder register */
  	drm_encoder_helper_add(encoder, &sunxi_hdmi_encoder_helper_funcs);
@@ -688,8 +696,8 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_hdmi.c /tmp/bsp_new/bsp/dri
  	if (ret != 0) {
  		hdmi_err("drm hdmi register encoder failed\n");
  		return -1;
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_intf.c /tmp/bsp_new/bsp/drivers/drm/sunxi_drm_intf.c
---- a/bsp/drivers/drm/sunxi_drm_intf.c	2026-12-11 23:51:34.927199748 +0000
+diff -ruN /tmp/b_base_ch/bsp/drivers/drm/sunxi_drm_intf.c /tmp/b_new_ch/bsp/drivers/drm/sunxi_drm_intf.c
+--- a/bsp/drivers/drm/sunxi_drm_intf.c	2026-12-12 19:42:28.203336176 +0000
 +++ b/bsp/drivers/drm/sunxi_drm_intf.c	2026-12-11 23:43:31.080594475 +0000
 @@ -1,3 +1,4 @@
 +#include <drm/clients/drm_fbdev_helper.h>
@@ -741,8 +749,8 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_intf.c /tmp/bsp_new/bsp/dri
  
  	drm_fb_helper_set_suspend_unlocked(dev->fb_helper, 0);
  	drm_kms_helper_poll_enable(dev);
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_intf.h /tmp/bsp_new/bsp/drivers/drm/sunxi_drm_intf.h
---- a/bsp/drivers/drm/sunxi_drm_intf.h	2026-12-11 23:51:34.927199748 +0000
+diff -ruN /tmp/b_base_ch/bsp/drivers/drm/sunxi_drm_intf.h /tmp/b_new_ch/bsp/drivers/drm/sunxi_drm_intf.h
+--- a/bsp/drivers/drm/sunxi_drm_intf.h	2026-12-12 19:42:28.203336176 +0000
 +++ b/bsp/drivers/drm/sunxi_drm_intf.h	2026-12-11 23:42:49.224022457 +0000
 @@ -17,7 +17,8 @@
  #include <drm/drm_print.h>
@@ -754,8 +762,8 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_intf.h /tmp/bsp_new/bsp/dri
  #include <drm/drm_modeset_lock.h>
  #include <drm/drm_probe_helper.h>
  #include <drm/drm_atomic_uapi.h>
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_lvds.c /tmp/bsp_new/bsp/drivers/drm/sunxi_drm_lvds.c
---- a/bsp/drivers/drm/sunxi_drm_lvds.c	2026-12-11 23:51:34.927199748 +0000
+diff -ruN /tmp/b_base_ch/bsp/drivers/drm/sunxi_drm_lvds.c /tmp/b_new_ch/bsp/drivers/drm/sunxi_drm_lvds.c
+--- a/bsp/drivers/drm/sunxi_drm_lvds.c	2026-12-12 19:42:28.203336176 +0000
 +++ b/bsp/drivers/drm/sunxi_drm_lvds.c	2026-12-11 23:43:07.864277214 +0000
 @@ -248,7 +248,7 @@
  }
@@ -775,8 +783,8 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_lvds.c /tmp/bsp_new/bsp/dri
  {
  	struct sunxi_drm_lvds *lvds = encoder_to_sunxi_drm_lvds(encoder);
  
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_rgb.c /tmp/bsp_new/bsp/drivers/drm/sunxi_drm_rgb.c
---- a/bsp/drivers/drm/sunxi_drm_rgb.c	2026-12-11 23:51:34.927199748 +0000
+diff -ruN /tmp/b_base_ch/bsp/drivers/drm/sunxi_drm_rgb.c /tmp/b_new_ch/bsp/drivers/drm/sunxi_drm_rgb.c
+--- a/bsp/drivers/drm/sunxi_drm_rgb.c	2026-12-12 19:42:28.203336176 +0000
 +++ b/bsp/drivers/drm/sunxi_drm_rgb.c	2026-12-11 23:43:07.864277214 +0000
 @@ -213,7 +213,7 @@
  	return 0;
@@ -796,8 +804,8 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_drm_rgb.c /tmp/bsp_new/bsp/driv
  {
  	struct sunxi_drm_rgb *rgb = encoder_to_sunxi_drm_rgb(encoder);
  
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_fbdev_platform.c /tmp/bsp_new/bsp/drivers/drm/sunxi_fbdev_platform.c
---- a/bsp/drivers/drm/sunxi_fbdev_platform.c	2026-12-11 23:51:34.927199748 +0000
+diff -ruN /tmp/b_base_ch/bsp/drivers/drm/sunxi_fbdev_platform.c /tmp/b_new_ch/bsp/drivers/drm/sunxi_fbdev_platform.c
+--- a/bsp/drivers/drm/sunxi_fbdev_platform.c	2026-12-12 19:42:28.203336176 +0000
 +++ b/bsp/drivers/drm/sunxi_fbdev_platform.c	2026-12-11 23:43:31.080594475 +0000
 @@ -217,7 +217,7 @@
  #else
@@ -808,7 +816,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/drm/sunxi_fbdev_platform.c /tmp/bsp_new/b
  	if (IS_ERR_OR_NULL(hw_info->buffer))
  		return PTR_ERR(hw_info->buffer);
  
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/input/init-input.c /tmp/bsp_new/bsp/drivers/input/init-input.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/input/init-input.c /tmp/b_new_ch/bsp/drivers/input/init-input.c
 --- a/bsp/drivers/input/init-input.c	2026-12-11 23:35:29.806006347 +0000
 +++ b/bsp/drivers/input/init-input.c	2026-12-11 23:43:07.864277214 +0000
 @@ -23,7 +23,16 @@
@@ -879,8 +887,8 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/input/init-input.c /tmp/bsp_new/bsp/drive
  	if (!gpio_is_valid(data->motor_gpio.gpio))
  		pr_err("%s: motor_shake is invalid\n", __func__);
  
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/iommu/sunxi-iommu-v2.c /tmp/bsp_new/bsp/drivers/iommu/sunxi-iommu-v2.c
---- a/bsp/drivers/iommu/sunxi-iommu-v2.c	2026-12-11 23:51:34.859198820 +0000
+diff -ruN /tmp/b_base_ch/bsp/drivers/iommu/sunxi-iommu-v2.c /tmp/b_new_ch/bsp/drivers/iommu/sunxi-iommu-v2.c
+--- a/bsp/drivers/iommu/sunxi-iommu-v2.c	2026-12-12 19:42:28.119335031 +0000
 +++ b/bsp/drivers/iommu/sunxi-iommu-v2.c	2026-12-11 23:39:14.733088774 +0000
 @@ -1443,7 +1443,7 @@
  		if (!data->master[i])
@@ -891,8 +899,8 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/iommu/sunxi-iommu-v2.c /tmp/bsp_new/bsp/d
  	}
  	return 0;
  }
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/irqchip/irq-sun8i-nmi.c /tmp/bsp_new/bsp/drivers/irqchip/irq-sun8i-nmi.c
---- a/bsp/drivers/irqchip/irq-sun8i-nmi.c	2026-12-11 23:51:34.847198657 +0000
+diff -ruN /tmp/b_base_ch/bsp/drivers/irqchip/irq-sun8i-nmi.c /tmp/b_new_ch/bsp/drivers/irqchip/irq-sun8i-nmi.c
+--- a/bsp/drivers/irqchip/irq-sun8i-nmi.c	2026-12-12 19:42:28.103334814 +0000
 +++ b/bsp/drivers/irqchip/irq-sun8i-nmi.c	2026-12-11 23:42:49.228022512 +0000
 @@ -181,7 +181,7 @@
  	u32 reg_val;
@@ -903,7 +911,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/irqchip/irq-sun8i-nmi.c /tmp/bsp_new/bsp/
  	if (!domain) {
  		pr_err("Could not register interrupt domain.\n");
  		return -ENOMEM;
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/irqchip/irq-sunxi-wakeupgen.c /tmp/bsp_new/bsp/drivers/irqchip/irq-sunxi-wakeupgen.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/irqchip/irq-sunxi-wakeupgen.c /tmp/b_new_ch/bsp/drivers/irqchip/irq-sunxi-wakeupgen.c
 --- a/bsp/drivers/irqchip/irq-sunxi-wakeupgen.c	2026-12-11 23:35:29.814006456 +0000
 +++ b/bsp/drivers/irqchip/irq-sunxi-wakeupgen.c	2026-12-11 23:42:49.228022512 +0000
 @@ -161,7 +161,7 @@
@@ -924,7 +932,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/irqchip/irq-sunxi-wakeupgen.c /tmp/bsp_ne
  											&sunxi_domain_ops,
  											NULL);
  	if (IS_ERR(intr->irqd)) {
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/misc/sunxi-rf/sunxi_rfkill.mod.c /tmp/bsp_new/bsp/drivers/misc/sunxi-rf/sunxi_rfkill.mod.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/misc/sunxi-rf/sunxi_rfkill.mod.c /tmp/b_new_ch/bsp/drivers/misc/sunxi-rf/sunxi_rfkill.mod.c
 --- a/bsp/drivers/misc/sunxi-rf/sunxi_rfkill.mod.c	1970-01-01 01:00:00.000000000 +0100
 +++ b/bsp/drivers/misc/sunxi-rf/sunxi_rfkill.mod.c	2026-12-11 23:49:27.557461914 +0000
 @@ -0,0 +1,37 @@
@@ -965,7 +973,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/misc/sunxi-rf/sunxi_rfkill.mod.c /tmp/bsp
 +MODULE_ALIAS("of:N*T*Callwinner,sunxi-rfkillC*");
 +
 +MODULE_INFO(srcversion, "EA47A179E37EF49FDCDA844");
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/mtd/spi-nor-6.18/controllers/sunxi-spif.c /tmp/bsp_new/bsp/drivers/mtd/spi-nor-6.18/controllers/sunxi-spif.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/mtd/spi-nor-6.18/controllers/sunxi-spif.c /tmp/b_new_ch/bsp/drivers/mtd/spi-nor-6.18/controllers/sunxi-spif.c
 --- a/bsp/drivers/mtd/spi-nor-6.18/controllers/sunxi-spif.c	2026-12-11 23:35:29.826006621 +0000
 +++ b/bsp/drivers/mtd/spi-nor-6.18/controllers/sunxi-spif.c	2026-12-11 23:39:14.737088829 +0000
 @@ -532,7 +532,7 @@
@@ -995,7 +1003,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/mtd/spi-nor-6.18/controllers/sunxi-spif.c
  		boot_info->addr4b_opcodes = 1;
  
  	/*
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/pcie/pcie-sunxi-dma.c /tmp/bsp_new/bsp/drivers/pcie/pcie-sunxi-dma.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/pcie/pcie-sunxi-dma.c /tmp/b_new_ch/bsp/drivers/pcie/pcie-sunxi-dma.c
 --- a/bsp/drivers/pcie/pcie-sunxi-dma.c	2026-12-11 23:35:29.858007060 +0000
 +++ b/bsp/drivers/pcie/pcie-sunxi-dma.c	2026-12-11 23:39:14.725088664 +0000
 @@ -22,7 +22,6 @@
@@ -1006,7 +1014,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/pcie/pcie-sunxi-dma.c /tmp/bsp_new/bsp/dr
  #include <linux/of_pci.h>
  #include <linux/platform_device.h>
  #include <linux/poll.h>
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/pcie/pcie-sunxi-plat.c /tmp/bsp_new/bsp/drivers/pcie/pcie-sunxi-plat.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/pcie/pcie-sunxi-plat.c /tmp/b_new_ch/bsp/drivers/pcie/pcie-sunxi-plat.c
 --- a/bsp/drivers/pcie/pcie-sunxi-plat.c	2026-12-11 23:35:29.858007060 +0000
 +++ b/bsp/drivers/pcie/pcie-sunxi-plat.c	2026-12-11 23:39:14.725088664 +0000
 @@ -20,7 +20,6 @@
@@ -1017,7 +1025,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/pcie/pcie-sunxi-plat.c /tmp/bsp_new/bsp/d
  #include <linux/of_device.h>
  #include <linux/pci.h>
  #include <linux/platform_device.h>
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/pcie/pcie-sunxi-rc.c /tmp/bsp_new/bsp/drivers/pcie/pcie-sunxi-rc.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/pcie/pcie-sunxi-rc.c /tmp/b_new_ch/bsp/drivers/pcie/pcie-sunxi-rc.c
 --- a/bsp/drivers/pcie/pcie-sunxi-rc.c	2026-12-11 23:35:29.858007060 +0000
 +++ b/bsp/drivers/pcie/pcie-sunxi-rc.c	2026-12-11 23:42:49.228022512 +0000
 @@ -288,7 +288,7 @@
@@ -1029,7 +1037,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/pcie/pcie-sunxi-rc.c /tmp/bsp_new/bsp/dri
  						 &intx_domain_ops, pci);
  	of_node_put(intc_node);
  	if (!pp->intx_domain) {
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/pinctrl/pinctrl-sunxi.c /tmp/bsp_new/bsp/drivers/pinctrl/pinctrl-sunxi.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/pinctrl/pinctrl-sunxi.c /tmp/b_new_ch/bsp/drivers/pinctrl/pinctrl-sunxi.c
 --- a/bsp/drivers/pinctrl/pinctrl-sunxi.c	2026-12-11 23:35:29.866007170 +0000
 +++ b/bsp/drivers/pinctrl/pinctrl-sunxi.c	2026-12-11 23:39:14.737088829 +0000
 @@ -2666,7 +2666,7 @@
@@ -1059,7 +1067,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/pinctrl/pinctrl-sunxi.c /tmp/bsp_new/bsp/
  		pctl->pad_addr[1].name[4] = '\0';
  	}
  #endif
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/power/include/sunxi-power-supply.h /tmp/bsp_new/bsp/drivers/power/include/sunxi-power-supply.h
+diff -ruN /tmp/b_base_ch/bsp/drivers/power/include/sunxi-power-supply.h /tmp/b_new_ch/bsp/drivers/power/include/sunxi-power-supply.h
 --- a/bsp/drivers/power/include/sunxi-power-supply.h	2026-12-11 23:35:29.866007170 +0000
 +++ b/bsp/drivers/power/include/sunxi-power-supply.h	2026-12-11 23:42:49.228022512 +0000
 @@ -18,7 +18,6 @@
@@ -1070,7 +1078,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/power/include/sunxi-power-supply.h /tmp/b
  #include <linux/gpio/consumer.h>
  #include <linux/extcon.h>
  #include <linux/extcon-provider.h>
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/power/power_key/axp2101-pek.c /tmp/bsp_new/bsp/drivers/power/power_key/axp2101-pek.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/power/power_key/axp2101-pek.c /tmp/b_new_ch/bsp/drivers/power/power_key/axp2101-pek.c
 --- a/bsp/drivers/power/power_key/axp2101-pek.c	2026-12-11 23:35:29.866007170 +0000
 +++ b/bsp/drivers/power/power_key/axp2101-pek.c	2026-12-11 23:42:49.228022512 +0000
 @@ -157,7 +157,7 @@
@@ -1082,7 +1090,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/power/power_key/axp2101-pek.c /tmp/bsp_ne
  	len = strlen(val_str);
  
  	if (len && val_str[len - 1] == '\n')
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/power/supply/sunxi_usb_power.c /tmp/bsp_new/bsp/drivers/power/supply/sunxi_usb_power.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/power/supply/sunxi_usb_power.c /tmp/b_new_ch/bsp/drivers/power/supply/sunxi_usb_power.c
 --- a/bsp/drivers/power/supply/sunxi_usb_power.c	2026-12-11 23:35:29.886007444 +0000
 +++ b/bsp/drivers/power/supply/sunxi_usb_power.c	2026-12-11 23:43:31.076594420 +0000
 @@ -1,3 +1,12 @@
@@ -1107,7 +1115,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/power/supply/sunxi_usb_power.c /tmp/bsp_n
  	if (gpio_para.gpio < 0) {
  		PMIC_INFO("%s not detected\n", gpio_name);
  		return 0;
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/power/temp_ctrl/sunxi_power_temp_ctrl.c /tmp/bsp_new/bsp/drivers/power/temp_ctrl/sunxi_power_temp_ctrl.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/power/temp_ctrl/sunxi_power_temp_ctrl.c /tmp/b_new_ch/bsp/drivers/power/temp_ctrl/sunxi_power_temp_ctrl.c
 --- a/bsp/drivers/power/temp_ctrl/sunxi_power_temp_ctrl.c	2026-12-11 23:35:29.886007444 +0000
 +++ b/bsp/drivers/power/temp_ctrl/sunxi_power_temp_ctrl.c	2026-12-11 23:42:49.228022512 +0000
 @@ -70,7 +70,7 @@
@@ -1119,7 +1127,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/power/temp_ctrl/sunxi_power_temp_ctrl.c /
  
  	return PTR_ERR_OR_ZERO(psy->tcd);
  }
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/rtc/rtc-sunxi.c /tmp/bsp_new/bsp/drivers/rtc/rtc-sunxi.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/rtc/rtc-sunxi.c /tmp/b_new_ch/bsp/drivers/rtc/rtc-sunxi.c
 --- a/bsp/drivers/rtc/rtc-sunxi.c	2026-12-11 23:35:29.886007444 +0000
 +++ b/bsp/drivers/rtc/rtc-sunxi.c	2026-12-11 23:39:14.729088719 +0000
 @@ -1108,7 +1108,7 @@
@@ -1131,7 +1139,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/rtc/rtc-sunxi.c /tmp/bsp_new/bsp/drivers/
  	str[size - 1] = '\0';
  
  	flag = str2flag(str);
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/sid/sunxi-sid.c /tmp/bsp_new/bsp/drivers/sid/sunxi-sid.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/sid/sunxi-sid.c /tmp/b_new_ch/bsp/drivers/sid/sunxi-sid.c
 --- a/bsp/drivers/sid/sunxi-sid.c	2026-12-11 23:35:29.886007444 +0000
 +++ b/bsp/drivers/sid/sunxi-sid.c	2026-12-11 23:39:14.737088829 +0000
 @@ -848,7 +848,7 @@
@@ -1143,7 +1151,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/sid/sunxi-sid.c /tmp/bsp_new/bsp/drivers/
  	sid_read_key(name, buf, n, sunxi_soc_is_secure());
  	return 0;
  }
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/smc/sunxi-sysinfo.c /tmp/bsp_new/bsp/drivers/smc/sunxi-sysinfo.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/smc/sunxi-sysinfo.c /tmp/b_new_ch/bsp/drivers/smc/sunxi-sysinfo.c
 --- a/bsp/drivers/smc/sunxi-sysinfo.c	2026-12-11 23:35:29.886007444 +0000
 +++ b/bsp/drivers/smc/sunxi-sysinfo.c	2026-12-11 23:39:14.737088829 +0000
 @@ -252,7 +252,7 @@
@@ -1155,7 +1163,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/smc/sunxi-sysinfo.c /tmp/bsp_new/bsp/driv
  	return count;
  }
  
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/adapter/snd_sunxi_pcm_adapter.c /tmp/bsp_new/bsp/drivers/sound/adapter/snd_sunxi_pcm_adapter.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/sound/adapter/snd_sunxi_pcm_adapter.c /tmp/b_new_ch/bsp/drivers/sound/adapter/snd_sunxi_pcm_adapter.c
 --- a/bsp/drivers/sound/adapter/snd_sunxi_pcm_adapter.c	2026-12-11 23:35:29.886007444 +0000
 +++ b/bsp/drivers/sound/adapter/snd_sunxi_pcm_adapter.c	2026-12-11 23:48:38.436791563 +0000
 @@ -132,8 +132,8 @@
@@ -1180,7 +1188,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/adapter/snd_sunxi_pcm_adapter.c /tm
  	.open		= sunxi_pcm_adpt_open,
  	.close		= sunxi_pcm_adpt_close,
  	.ioctl		= sunxi_pcm_adpt_ioctl,
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/codecs/ac101b.c /tmp/bsp_new/bsp/drivers/sound/codecs/ac101b.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/sound/codecs/ac101b.c /tmp/b_new_ch/bsp/drivers/sound/codecs/ac101b.c
 --- a/bsp/drivers/sound/codecs/ac101b.c	2026-12-11 23:35:29.890007499 +0000
 +++ b/bsp/drivers/sound/codecs/ac101b.c	2026-12-11 23:48:38.436791563 +0000
 @@ -2187,7 +2187,7 @@
@@ -1417,7 +1425,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/codecs/ac101b.c /tmp/bsp_new/bsp/dr
  	struct ac101b_priv *ac101b = snd_soc_component_get_drvdata(component);
  	struct regmap *regmap = ac101b->regmap;
  	unsigned int val;
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/codecs/ac101.c /tmp/bsp_new/bsp/drivers/sound/codecs/ac101.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/sound/codecs/ac101.c /tmp/b_new_ch/bsp/drivers/sound/codecs/ac101.c
 --- a/bsp/drivers/sound/codecs/ac101.c	2026-12-11 23:35:29.886007444 +0000
 +++ b/bsp/drivers/sound/codecs/ac101.c	2026-12-11 23:48:38.436791563 +0000
 @@ -1858,7 +1858,7 @@
@@ -1492,7 +1500,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/codecs/ac101.c /tmp/bsp_new/bsp/dri
  	struct ac101_priv *ac101 = snd_soc_component_get_drvdata(component);
  	struct regmap *regmap = ac101->regmap;
  
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/codecs/snd_soc_ac101b.mod.c /tmp/bsp_new/bsp/drivers/sound/codecs/snd_soc_ac101b.mod.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/sound/codecs/snd_soc_ac101b.mod.c /tmp/b_new_ch/bsp/drivers/sound/codecs/snd_soc_ac101b.mod.c
 --- a/bsp/drivers/sound/codecs/snd_soc_ac101b.mod.c	1970-01-01 01:00:00.000000000 +0100
 +++ b/bsp/drivers/sound/codecs/snd_soc_ac101b.mod.c	2026-12-11 23:49:27.557461914 +0000
 @@ -0,0 +1,25 @@
@@ -1521,7 +1529,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/codecs/snd_soc_ac101b.mod.c /tmp/bs
 +MODULE_ALIAS("of:N*T*Callwinner,sunxi-ac101bC*");
 +
 +MODULE_INFO(srcversion, "9F7D35960EDCB50783139B5");
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/codecs/snd_soc_ac101.mod.c /tmp/bsp_new/bsp/drivers/sound/codecs/snd_soc_ac101.mod.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/sound/codecs/snd_soc_ac101.mod.c /tmp/b_new_ch/bsp/drivers/sound/codecs/snd_soc_ac101.mod.c
 --- a/bsp/drivers/sound/codecs/snd_soc_ac101.mod.c	1970-01-01 01:00:00.000000000 +0100
 +++ b/bsp/drivers/sound/codecs/snd_soc_ac101.mod.c	2026-12-11 23:49:27.557461914 +0000
 @@ -0,0 +1,25 @@
@@ -1550,7 +1558,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/codecs/snd_soc_ac101.mod.c /tmp/bsp
 +MODULE_ALIAS("of:N*T*Callwinner,sunxi-ac101C*");
 +
 +MODULE_INFO(srcversion, "4090CFFAA86E367066A0AD5");
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/pa/snd_soc_aw87x_pa.mod.c /tmp/bsp_new/bsp/drivers/sound/pa/snd_soc_aw87x_pa.mod.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/sound/pa/snd_soc_aw87x_pa.mod.c /tmp/b_new_ch/bsp/drivers/sound/pa/snd_soc_aw87x_pa.mod.c
 --- a/bsp/drivers/sound/pa/snd_soc_aw87x_pa.mod.c	1970-01-01 01:00:00.000000000 +0100
 +++ b/bsp/drivers/sound/pa/snd_soc_aw87x_pa.mod.c	2026-12-11 23:49:27.557461914 +0000
 @@ -0,0 +1,35 @@
@@ -1589,7 +1597,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/pa/snd_soc_aw87x_pa.mod.c /tmp/bsp_
 +
 +MODULE_INFO(depends, "snd-soc-core");
 +
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_codec_av.mod.c /tmp/bsp_new/bsp/drivers/sound/platform/snd_soc_sunxi_codec_av.mod.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_codec_av.mod.c /tmp/b_new_ch/bsp/drivers/sound/platform/snd_soc_sunxi_codec_av.mod.c
 --- a/bsp/drivers/sound/platform/snd_soc_sunxi_codec_av.mod.c	1970-01-01 01:00:00.000000000 +0100
 +++ b/bsp/drivers/sound/platform/snd_soc_sunxi_codec_av.mod.c	2026-12-11 23:49:27.557461914 +0000
 @@ -0,0 +1,23 @@
@@ -1616,7 +1624,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_codec_av.mod
 +
 +
 +MODULE_INFO(srcversion, "1E1E059487FF7EE5E7D1AB8");
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_codec_hdmi.mod.c /tmp/bsp_new/bsp/drivers/sound/platform/snd_soc_sunxi_codec_hdmi.mod.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_codec_hdmi.mod.c /tmp/b_new_ch/bsp/drivers/sound/platform/snd_soc_sunxi_codec_hdmi.mod.c
 --- a/bsp/drivers/sound/platform/snd_soc_sunxi_codec_hdmi.mod.c	1970-01-01 01:00:00.000000000 +0100
 +++ b/bsp/drivers/sound/platform/snd_soc_sunxi_codec_hdmi.mod.c	2026-12-11 23:49:27.557461914 +0000
 @@ -0,0 +1,25 @@
@@ -1645,7 +1653,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_codec_hdmi.m
 +MODULE_ALIAS("of:N*T*Callwinner,sunxi-snd-codec-hdmiC*");
 +
 +MODULE_INFO(srcversion, "5D1CA70E460021FEC3BD87C");
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_common.mod.c /tmp/bsp_new/bsp/drivers/sound/platform/snd_soc_sunxi_common.mod.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_common.mod.c /tmp/b_new_ch/bsp/drivers/sound/platform/snd_soc_sunxi_common.mod.c
 --- a/bsp/drivers/sound/platform/snd_soc_sunxi_common.mod.c	1970-01-01 01:00:00.000000000 +0100
 +++ b/bsp/drivers/sound/platform/snd_soc_sunxi_common.mod.c	2026-12-11 23:49:27.557461914 +0000
 @@ -0,0 +1,99 @@
@@ -1748,7 +1756,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_common.mod.c
 +
 +
 +MODULE_INFO(srcversion, "62941D24046674C2D49ECAC");
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_i2s.mod.c /tmp/bsp_new/bsp/drivers/sound/platform/snd_soc_sunxi_i2s.mod.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_i2s.mod.c /tmp/b_new_ch/bsp/drivers/sound/platform/snd_soc_sunxi_i2s.mod.c
 --- a/bsp/drivers/sound/platform/snd_soc_sunxi_i2s.mod.c	1970-01-01 01:00:00.000000000 +0100
 +++ b/bsp/drivers/sound/platform/snd_soc_sunxi_i2s.mod.c	2026-12-11 23:49:27.557461914 +0000
 @@ -0,0 +1,29 @@
@@ -1781,7 +1789,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_i2s.mod.c /t
 +MODULE_ALIAS("of:N*T*Callwinner,sun8iw17-i2sC*");
 +
 +MODULE_INFO(srcversion, "C3076FDE63A4B1A23CEC6F0");
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_machine.mod.c /tmp/bsp_new/bsp/drivers/sound/platform/snd_soc_sunxi_machine.mod.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_machine.mod.c /tmp/b_new_ch/bsp/drivers/sound/platform/snd_soc_sunxi_machine.mod.c
 --- a/bsp/drivers/sound/platform/snd_soc_sunxi_machine.mod.c	1970-01-01 01:00:00.000000000 +0100
 +++ b/bsp/drivers/sound/platform/snd_soc_sunxi_machine.mod.c	2026-12-11 23:49:27.557461914 +0000
 @@ -0,0 +1,25 @@
@@ -1810,7 +1818,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_machine.mod.
 +MODULE_ALIAS("of:N*T*Callwinner,sunxi-snd-machC*");
 +
 +MODULE_INFO(srcversion, "BD4AD25678D36F681CC2A56");
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_owa.mod.c /tmp/bsp_new/bsp/drivers/sound/platform/snd_soc_sunxi_owa.mod.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_owa.mod.c /tmp/b_new_ch/bsp/drivers/sound/platform/snd_soc_sunxi_owa.mod.c
 --- a/bsp/drivers/sound/platform/snd_soc_sunxi_owa.mod.c	1970-01-01 01:00:00.000000000 +0100
 +++ b/bsp/drivers/sound/platform/snd_soc_sunxi_owa.mod.c	2026-12-11 23:49:27.557461914 +0000
 @@ -0,0 +1,27 @@
@@ -1841,7 +1849,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_owa.mod.c /t
 +MODULE_ALIAS("of:N*T*Callwinner,sun8iw11-owaC*");
 +
 +MODULE_INFO(srcversion, "4C0CFFD0E633ECDC729FD85");
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_pcm.mod.c /tmp/bsp_new/bsp/drivers/sound/platform/snd_soc_sunxi_pcm.mod.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_pcm.mod.c /tmp/b_new_ch/bsp/drivers/sound/platform/snd_soc_sunxi_pcm.mod.c
 --- a/bsp/drivers/sound/platform/snd_soc_sunxi_pcm.mod.c	1970-01-01 01:00:00.000000000 +0100
 +++ b/bsp/drivers/sound/platform/snd_soc_sunxi_pcm.mod.c	2026-12-11 23:49:27.557461914 +0000
 @@ -0,0 +1,21 @@
@@ -1866,7 +1874,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_soc_sunxi_pcm.mod.c /t
 +
 +MODULE_INFO(depends, "snd-pcm-dmaengine,snd_soc_sunxi_common,snd-soc-core,snd-pcm");
 +
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_sunxi_i2s.c /tmp/bsp_new/bsp/drivers/sound/platform/snd_sunxi_i2s.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/sound/platform/snd_sunxi_i2s.c /tmp/b_new_ch/bsp/drivers/sound/platform/snd_sunxi_i2s.c
 --- a/bsp/drivers/sound/platform/snd_sunxi_i2s.c	2026-12-11 23:35:29.910007774 +0000
 +++ b/bsp/drivers/sound/platform/snd_sunxi_i2s.c	2026-12-11 23:49:00.881097872 +0000
 @@ -1832,7 +1832,7 @@
@@ -1878,7 +1886,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_sunxi_i2s.c /tmp/bsp_n
  	const struct sunxi_i2s_quirks *quirks = i2s->quirks;
  	struct audio_reg_label *reg_label = i2s->reg_group.label;
  	struct sunxi_i2s_dts *dts = &i2s->dts;
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_sunxi_mach.c /tmp/bsp_new/bsp/drivers/sound/platform/snd_sunxi_mach.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/sound/platform/snd_sunxi_mach.c /tmp/b_new_ch/bsp/drivers/sound/platform/snd_sunxi_mach.c
 --- a/bsp/drivers/sound/platform/snd_sunxi_mach.c	2026-12-11 23:35:29.914007829 +0000
 +++ b/bsp/drivers/sound/platform/snd_sunxi_mach.c	2026-12-11 23:49:00.885097927 +0000
 @@ -316,7 +316,7 @@
@@ -1899,7 +1907,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/sound/platform/snd_sunxi_mach.c /tmp/bsp_
  	prefix = component->name_prefix;
  	for (j = 0; j < card->num_controls; j++) {
  		if (controls[j].info == snd_soc_dapm_info_pin_switch) {
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/spi-ng/spi-sunxi-ng.mod.c /tmp/bsp_new/bsp/drivers/spi-ng/spi-sunxi-ng.mod.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/spi-ng/spi-sunxi-ng.mod.c /tmp/b_new_ch/bsp/drivers/spi-ng/spi-sunxi-ng.mod.c
 --- a/bsp/drivers/spi-ng/spi-sunxi-ng.mod.c	1970-01-01 01:00:00.000000000 +0100
 +++ b/bsp/drivers/spi-ng/spi-sunxi-ng.mod.c	2026-12-11 23:49:27.557461914 +0000
 @@ -0,0 +1,41 @@
@@ -1944,8 +1952,8 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/spi-ng/spi-sunxi-ng.mod.c /tmp/bsp_new/bs
 +MODULE_ALIAS("of:N*T*Callwinner,sunxi-spi-v1.6C*");
 +
 +MODULE_INFO(srcversion, "27E470747B8257EAD0CBBFF");
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/stmmac/dwmac-sunxi.c /tmp/bsp_new/bsp/drivers/stmmac/dwmac-sunxi.c
---- a/bsp/drivers/stmmac/dwmac-sunxi.c	2026-12-11 23:51:34.863198874 +0000
+diff -ruN /tmp/b_base_ch/bsp/drivers/stmmac/dwmac-sunxi.c /tmp/b_new_ch/bsp/drivers/stmmac/dwmac-sunxi.c
+--- a/bsp/drivers/stmmac/dwmac-sunxi.c	2026-12-12 19:42:28.127335141 +0000
 +++ b/bsp/drivers/stmmac/dwmac-sunxi.c	2026-12-11 23:49:23.769410221 +0000
 @@ -364,26 +364,26 @@
  	return 0;
@@ -2032,7 +2040,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/stmmac/dwmac-sunxi.c /tmp/bsp_new/bsp/dri
  	if (ndev && ndev->phydev) {
  		phy_device_reset(ndev->phydev, 1);
  		phy_device_reset(ndev->phydev, 0);
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/stmmac/dwmac-sunxi-sysfs.c /tmp/bsp_new/bsp/drivers/stmmac/dwmac-sunxi-sysfs.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/stmmac/dwmac-sunxi-sysfs.c /tmp/b_new_ch/bsp/drivers/stmmac/dwmac-sunxi-sysfs.c
 --- a/bsp/drivers/stmmac/dwmac-sunxi-sysfs.c	2026-12-11 23:35:29.926007993 +0000
 +++ b/bsp/drivers/stmmac/dwmac-sunxi-sysfs.c	2026-12-11 23:49:15.921303123 +0000
 @@ -1,3 +1,4 @@
@@ -2058,7 +2066,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/stmmac/dwmac-sunxi-sysfs.c /tmp/bsp_new/b
  	attr.id = cali->id;
  	attr.tx = cali->tx_delay;
  	attr.rx = cali->rx_delay;
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/stmmac/sunxi-stmmac.mod.c /tmp/bsp_new/bsp/drivers/stmmac/sunxi-stmmac.mod.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/stmmac/sunxi-stmmac.mod.c /tmp/b_new_ch/bsp/drivers/stmmac/sunxi-stmmac.mod.c
 --- a/bsp/drivers/stmmac/sunxi-stmmac.mod.c	1970-01-01 01:00:00.000000000 +0100
 +++ b/bsp/drivers/stmmac/sunxi-stmmac.mod.c	2026-12-11 23:49:27.557461914 +0000
 @@ -0,0 +1,31 @@
@@ -2093,7 +2101,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/stmmac/sunxi-stmmac.mod.c /tmp/bsp_new/bs
 +MODULE_ALIAS("of:N*T*Callwinner,sunxi-gmac-110C*");
 +
 +MODULE_INFO(srcversion, "BB6A6E629CED0AF2AF6618A");
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/ufs/sunxi-ufs-platform.c /tmp/bsp_new/bsp/drivers/ufs/sunxi-ufs-platform.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/ufs/sunxi-ufs-platform.c /tmp/b_new_ch/bsp/drivers/ufs/sunxi-ufs-platform.c
 --- a/bsp/drivers/ufs/sunxi-ufs-platform.c	2026-12-11 23:35:29.930008048 +0000
 +++ b/bsp/drivers/ufs/sunxi-ufs-platform.c	2026-12-11 23:39:14.737088829 +0000
 @@ -927,13 +927,13 @@
@@ -2128,7 +2136,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/ufs/sunxi-ufs-platform.c /tmp/bsp_new/bsp
  
  			if (ret) {
  					dev_err(hba->dev, "sunxi ufs resume scsi device get faile\n");
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/usb/dwc3/dwc3-sunxi-plat.c /tmp/bsp_new/bsp/drivers/usb/dwc3/dwc3-sunxi-plat.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/usb/dwc3/dwc3-sunxi-plat.c /tmp/b_new_ch/bsp/drivers/usb/dwc3/dwc3-sunxi-plat.c
 --- a/bsp/drivers/usb/dwc3/dwc3-sunxi-plat.c	2026-12-11 23:35:29.930008048 +0000
 +++ b/bsp/drivers/usb/dwc3/dwc3-sunxi-plat.c	2026-12-11 23:39:14.725088664 +0000
 @@ -32,7 +32,6 @@
@@ -2139,8 +2147,8 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/usb/dwc3/dwc3-sunxi-plat.c /tmp/bsp_new/b
  
  #include <sunxi-log.h>
  #include "dwc3-sunxi.h"
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/usb/host/sunxi-hci.c /tmp/bsp_new/bsp/drivers/usb/host/sunxi-hci.c
---- a/bsp/drivers/usb/host/sunxi-hci.c	2026-12-11 23:51:34.871198984 +0000
+diff -ruN /tmp/b_base_ch/bsp/drivers/usb/host/sunxi-hci.c /tmp/b_new_ch/bsp/drivers/usb/host/sunxi-hci.c
+--- a/bsp/drivers/usb/host/sunxi-hci.c	2026-12-12 19:42:28.143335358 +0000
 +++ b/bsp/drivers/usb/host/sunxi-hci.c	2026-12-11 23:43:31.076594420 +0000
 @@ -1,3 +1,15 @@
 +#include <linux/of.h>
@@ -2212,7 +2220,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/usb/host/sunxi-hci.c /tmp/bsp_new/bsp/dri
  		if (gpio_is_valid(sunxi_hci->gma340_oe_gpio_set.gpio)) {
  			sunxi_hci->gma340_oe_gpio_valid = 1;
  		} else {
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/usb/host/sunxi-hci.h /tmp/bsp_new/bsp/drivers/usb/host/sunxi-hci.h
+diff -ruN /tmp/b_base_ch/bsp/drivers/usb/host/sunxi-hci.h /tmp/b_new_ch/bsp/drivers/usb/host/sunxi-hci.h
 --- a/bsp/drivers/usb/host/sunxi-hci.h	2026-12-11 23:35:29.934008103 +0000
 +++ b/bsp/drivers/usb/host/sunxi-hci.h	2026-12-11 23:39:14.725088664 +0000
 @@ -22,7 +22,6 @@
@@ -2223,7 +2231,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/usb/host/sunxi-hci.h /tmp/bsp_new/bsp/dri
  #include <sunxi-gpio.h>
  
  #include <linux/pm_wakeirq.h>
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/usb/sunxi_usb/include/sunxi_usb_board.h /tmp/bsp_new/bsp/drivers/usb/sunxi_usb/include/sunxi_usb_board.h
+diff -ruN /tmp/b_base_ch/bsp/drivers/usb/sunxi_usb/include/sunxi_usb_board.h /tmp/b_new_ch/bsp/drivers/usb/sunxi_usb/include/sunxi_usb_board.h
 --- a/bsp/drivers/usb/sunxi_usb/include/sunxi_usb_board.h	2026-12-11 23:35:29.934008103 +0000
 +++ b/bsp/drivers/usb/sunxi_usb/include/sunxi_usb_board.h	2026-12-11 23:39:14.725088664 +0000
 @@ -18,7 +18,6 @@
@@ -2234,7 +2242,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/usb/sunxi_usb/include/sunxi_usb_board.h /
  #include <linux/regulator/consumer.h>
  
  #if IS_ENABLED(CONFIG_DUAL_ROLE_USB_INTF)
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/usb/sunxi_usb/manager/usb_manager.c /tmp/bsp_new/bsp/drivers/usb/sunxi_usb/manager/usb_manager.c
+diff -ruN /tmp/b_base_ch/bsp/drivers/usb/sunxi_usb/manager/usb_manager.c /tmp/b_new_ch/bsp/drivers/usb/sunxi_usb/manager/usb_manager.c
 --- a/bsp/drivers/usb/sunxi_usb/manager/usb_manager.c	2026-12-11 23:35:29.934008103 +0000
 +++ b/bsp/drivers/usb/sunxi_usb/manager/usb_manager.c	2026-12-11 23:43:31.076594420 +0000
 @@ -1,3 +1,15 @@
@@ -2279,8 +2287,8 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/usb/sunxi_usb/manager/usb_manager.c /tmp/
  			if (gpio_is_valid(cfg->port.id.gpio_set.gpio)) {
  				cfg->port.id.valid = 1;
  				cfg->port.id_type = USB_ID_TYPE_GPIO;
-diff -ruN /tmp/bsp_base_ch/bsp/drivers/usb/typec/mux/sunxi-phy-switcher.c /tmp/bsp_new/bsp/drivers/usb/typec/mux/sunxi-phy-switcher.c
---- a/bsp/drivers/usb/typec/mux/sunxi-phy-switcher.c	2026-12-11 23:51:34.883199148 +0000
+diff -ruN /tmp/b_base_ch/bsp/drivers/usb/typec/mux/sunxi-phy-switcher.c /tmp/b_new_ch/bsp/drivers/usb/typec/mux/sunxi-phy-switcher.c
+--- a/bsp/drivers/usb/typec/mux/sunxi-phy-switcher.c	2026-12-12 19:42:28.163335631 +0000
 +++ b/bsp/drivers/usb/typec/mux/sunxi-phy-switcher.c	2026-12-11 23:43:48.416831357 +0000
 @@ -1,3 +1,4 @@
 +#include <linux/gpio/consumer.h>
@@ -2428,7 +2436,7 @@ diff -ruN /tmp/bsp_base_ch/bsp/drivers/usb/typec/mux/sunxi-phy-switcher.c /tmp/b
  
  		phy_switcher->phy_mode = phy_switcher->orientation | (phy_switcher->mode << 2) | (MUX_HOUTPLUG_IN << 6);
  
-diff -ruN /tmp/bsp_base_ch/bsp/include/linux/of_gpio.h /tmp/bsp_new/bsp/include/linux/of_gpio.h
+diff -ruN /tmp/b_base_ch/bsp/include/linux/of_gpio.h /tmp/b_new_ch/bsp/include/linux/of_gpio.h
 --- a/bsp/include/linux/of_gpio.h	1970-01-01 01:00:00.000000000 +0100
 +++ b/bsp/include/linux/of_gpio.h	2026-12-11 23:48:49.508942673 +0000
 @@ -0,0 +1,17 @@
