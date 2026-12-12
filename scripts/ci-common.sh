@@ -163,7 +163,7 @@ ci_build_and_install_modules() {
   kdir_sym=$(find orangepi-build/kernel -maxdepth 2 -name Module.symvers 2>/dev/null | head -n 1 || true)
   local cross_prefix="aarch64-linux-gnu-"
   local opb_gcc
-  opb_gcc=$(find orangepi-build/toolchains -type f -name 'aarch64-none-linux-gnu-gcc' 2>/dev/null | head -n 1 || true)
+  opb_gcc=$(find "$(pwd)/orangepi-build/toolchains" -type f -name 'aarch64-none-linux-gnu-gcc' 2>/dev/null | head -n 1 || true)
   if [ -n "$opb_gcc" ]; then
     cross_prefix="$(dirname "$opb_gcc")/aarch64-none-linux-gnu-"
   fi
@@ -187,7 +187,7 @@ ci_build_and_install_modules() {
     sudo mkdir -p "$mnt/lib/modules/${kver_dir}/kernel/drivers/net/wireless/aic8800"
     for ko in "$aic_tmp/aic8800_bsp/aic8800_bsp.ko" "$aic_tmp/aic8800_fdrv/aic8800_fdrv.ko" "$aic_tmp/aic8800_btlpm/aic8800_btlpm.ko"; do
       [ -n "$strip_bin" ] && "$strip_bin" --strip-debug "$ko" || true
-      sudo install -p -m 644 "$ko" "$mnt/lib/modules/${kver_dir}/kernel/drivers/net/wireless/aic8800/"
+      [ -f "$ko" ] && sudo install -p -m 644 "$ko" "$mnt/lib/modules/${kver_dir}/kernel/drivers/net/wireless/aic8800/"
     done
     rm -rf "$aic_tmp"
   elif [ -d "drivers/extra/aic8800/driver/usb" ]; then
@@ -206,7 +206,7 @@ ci_build_and_install_modules() {
     sudo mkdir -p "$mnt/lib/modules/${kver_dir}/kernel/drivers/net/wireless/aic8800"
     for ko in "$aic_tmp/aic_load_fw/aic_load_fw.ko" "$aic_tmp/aic8800_fdrv/aic8800_fdrv.ko" "$aic_tmp/aic_btusb/aic_btusb.ko"; do
       [ -n "$strip_bin" ] && "$strip_bin" --strip-debug "$ko" || true
-      sudo install -p -m 644 "$ko" "$mnt/lib/modules/${kver_dir}/kernel/drivers/net/wireless/aic8800/"
+      [ -f "$ko" ] && sudo install -p -m 644 "$ko" "$mnt/lib/modules/${kver_dir}/kernel/drivers/net/wireless/aic8800/"
     done
     rm -rf "$aic_tmp"
   fi
