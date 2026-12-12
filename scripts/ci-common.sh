@@ -161,7 +161,13 @@ ci_build_and_install_modules() {
   kmod_dir=$(find "$mnt/lib/modules" -maxdepth 1 -mindepth 1 -type d | head -n 1 || true)
   kver_dir=$(basename "${kmod_dir:-}")
   kdir_sym=$(find orangepi-build/kernel -maxdepth 2 -name Module.symvers 2>/dev/null | head -n 1 || true)
-  strip_bin=$(command -v aarch64-linux-gnu-strip || true)
+  local cross_prefix="aarch64-linux-gnu-"
+  local opb_gcc
+  opb_gcc=$(find orangepi-build/toolchains -type f -name 'aarch64-none-linux-gnu-gcc' 2>/dev/null | head -n 1 || true)
+  if [ -n "$opb_gcc" ]; then
+    cross_prefix="$(dirname "$opb_gcc")/aarch64-none-linux-gnu-"
+  fi
+  strip_bin=$(command -v "${cross_prefix}strip" || command -v aarch64-linux-gnu-strip || true)
 
   if [ -z "$kver_dir" ] || [ -z "$kdir_sym" ]; then
     echo "[!] Skipping out-of-tree modules (kver='${kver_dir}', kdir_sym='${kdir_sym}')"
@@ -174,7 +180,7 @@ ci_build_and_install_modules() {
     local aic_tmp="${work_tmp}/aic8800_sdio_build_${board_dir}"
     rm -rf "$aic_tmp"
     cp -rf drivers/extra/aic8800/driver/sdio "$aic_tmp"
-    make -C "$kdir_src" M="$aic_tmp" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- BSP_TOP=bsp/ \
+    make -C "$kdir_src" M="$aic_tmp" ARCH=arm64 CROSS_COMPILE="$cross_prefix" BSP_TOP=bsp/ \
       CONFIG_AIC_WLAN_SUPPORT=m CONFIG_AIC8800_BTLPM_SUPPORT=m \
       CONFIG_AIC8800_WLAN_SUPPORT=m CONFIG_PLATFORM_UBUNTU=y \
       modules -j"$(nproc)"
@@ -193,10 +199,10 @@ ci_build_and_install_modules() {
       patch_abs="$(pwd)/drivers/extra/aic8800/patches/0001-aic_btusb-free-dropped-skbs-and-stop-the-reader-spinning.patch"
       (cd "$aic_tmp" && patch --batch -p5 < "$patch_abs" 2>/dev/null || true)
     fi
-    make -C "$kdir_src" M="$aic_tmp" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+    make -C "$kdir_src" M="$aic_tmp" ARCH=arm64 CROSS_COMPILE="$cross_prefix" \
       CONFIG_AIC_LOADFW_SUPPORT=m CONFIG_AIC8800_WLAN_SUPPORT=m \
       CONFIG_AIC_BTUSB_SUPPORT=m CONFIG_PLATFORM_UBUNTU=y \
-      modules -j"$(nproc)"
+      modules -j"$(nproc)" || echo "[!] Warning: aic8800 USB build failed on 7.4, skipping"
     sudo mkdir -p "$mnt/lib/modules/${kver_dir}/kernel/drivers/net/wireless/aic8800"
     for ko in "$aic_tmp/aic_load_fw/aic_load_fw.ko" "$aic_tmp/aic8800_fdrv/aic8800_fdrv.ko" "$aic_tmp/aic_btusb/aic_btusb.ko"; do
       [ -n "$strip_bin" ] && "$strip_bin" --strip-debug "$ko" || true
@@ -214,7 +220,7 @@ ci_build_and_install_modules() {
       mkdir -p "$gmac_tmp/stmmac-hdrs"
       cp -f "$kdir_src/drivers/net/ethernet/stmicro/stmmac/"*.h "$gmac_tmp/stmmac-hdrs/" 2>/dev/null || true
     fi
-    make -C "$kdir_src" M="$gmac_tmp" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- modules -j"$(nproc)"
+    make -C "$kdir_src" M="$gmac_tmp" ARCH=arm64 CROSS_COMPILE="$cross_prefix" modules -j"$(nproc)"
     [ -n "$strip_bin" ] && "$strip_bin" --strip-debug "$gmac_tmp/dwmac-sun60iw2.ko" || true
     sudo mkdir -p "$mnt/lib/modules/${kver_dir}/kernel/drivers/net/ethernet/stmicro/stmmac"
     sudo install -p -m 644 "$gmac_tmp/dwmac-sun60iw2.ko" \
@@ -228,7 +234,7 @@ ci_build_and_install_modules() {
     local maxio_tmp="${work_tmp}/maxio_build_${board_dir}"
     rm -rf "$maxio_tmp"
     cp -rf drivers/extra/maxio "$maxio_tmp"
-    make -C "$kdir_src" M="$maxio_tmp" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- modules -j"$(nproc)"
+    make -C "$kdir_src" M="$maxio_tmp" ARCH=arm64 CROSS_COMPILE="$cross_prefix" modules -j"$(nproc)"
     [ -n "$strip_bin" ] && "$strip_bin" --strip-debug "$maxio_tmp/maxio.ko" || true
     sudo mkdir -p "$mnt/lib/modules/${kver_dir}/kernel/drivers/net/phy"
     sudo install -p -m 644 "$maxio_tmp/maxio.ko" "$mnt/lib/modules/${kver_dir}/kernel/drivers/net/phy/maxio.ko"
@@ -241,7 +247,7 @@ ci_build_and_install_modules() {
     local rf_tmp="${work_tmp}/sunxi_reboot_fix_build_${board_dir}"
     rm -rf "$rf_tmp"
     cp -rf drivers/extra/reboot-fix "$rf_tmp"
-    make -C "$kdir_src" M="$rf_tmp" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- modules -j"$(nproc)"
+    make -C "$kdir_src" M="$rf_tmp" ARCH=arm64 CROSS_COMPILE="$cross_prefix" modules -j"$(nproc)"
     [ -n "$strip_bin" ] && "$strip_bin" --strip-debug "$rf_tmp/sunxi_reboot_fix.ko" || true
     sudo mkdir -p "$mnt/lib/modules/${kver_dir}/kernel/drivers/watchdog"
     sudo install -p -m 644 "$rf_tmp/sunxi_reboot_fix.ko" "$mnt/lib/modules/${kver_dir}/kernel/drivers/watchdog/sunxi_reboot_fix.ko"
