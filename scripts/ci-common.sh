@@ -567,3 +567,18 @@ OnlyShowIn=XFCE;
 X-GNOME-Autostart-enabled=true
 DESK_EOF
 }
+
+
+ci_copy_versioned_kernel_debs() {
+  local kver="$1"
+  local deb base out
+  for deb in orangepi-build/output/debs/linux-image-next-*.deb orangepi-build/output/debs/linux-headers-next-*.deb; do
+    [ -f "$deb" ] || continue
+    case "$deb" in
+      *-dbg_*) continue ;;
+    esac
+    base=$(basename "$deb")
+    out="${base/_/_linux${kver}_}"
+    cp -f "$deb" "./${out}"
+  done
+}

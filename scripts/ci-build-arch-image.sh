@@ -310,8 +310,7 @@ fi
 sudo tar -C "$MNT/lib/modules" -cJf "$MOD_TAR" .
 sudo chown "$(id -u):$(id -g)" "$MOD_TAR"
 sha256sum "$MOD_TAR" > "${MOD_TAR}.sha256"
-cp -f "$KIMG_DEB" .
-[ -n "$KHDR_DEB" ] && [ -f "$KHDR_DEB" ] && cp -f "$KHDR_DEB" .
+ci_copy_versioned_kernel_debs "${KVER_RAW:-$KVER}"
 
 sync
 sudo umount "$MNT"
