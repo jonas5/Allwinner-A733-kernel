@@ -1780,7 +1780,236 @@ ui_advanced_menu() {
     done
 }
 
-ui_main_menu() {
+ui_
+# ------------------------------------------------------------------------------
+# Hardware Device Tree Toggle (fdtget / fdtput on /boot/board.dtb)
+# ------------------------------------------------------------------------------
+detect_board_dtb() {
+    if [ -f /boot/board.dtb ]; then
+        echo "/boot/board.dtb"
+    elif [ -f /boot/dtb/allwinner/board.dtb ]; then
+        echo "/boot/dtb/allwinner/board.dtb"
+    else
+        echo ""
+    fi
+}
+
+ensure_fdt_tools() {
+    if command -v fdtget >/dev/null 2>&1 && command -v fdtput >/dev/null 2>&1; then
+        return 0
+    fi
+    log_info "Installing device-tree-compiler (fdtget/fdtput)..."
+    if command -v apt-get >/dev/null 2>&1; then
+        DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq device-tree-compiler
+    elif command -v pacman >/dev/null 2>&1; then
+        pacman -Sy --noconfirm dtc
+    else
+        log_error "fdtget/fdtput not found and no supported package manager available."
+        return 1
+    fi
+}
+
+ensure_board_dtb_backup() {
+    local dtb="$1"
+    if [ -n "$dtb" ] && [ -f "$dtb" ] && [ ! -f "${dtb}.orig" ]; then
+        cp -f "$dtb" "${dtb}.orig"
+        log_info "Saved original DTB backup: ${dtb}.orig"
+    fi
+}
+
+list_hw_nodes_for_category() {
+    local dtb="$1"
+    local cat="$2"
+    local nodes
+    nodes=$(fdtget -l "$dtb" /soc@3000000 2>/dev/null || true)
+    local n
+    for n in $nodes; do
+        case "$cat" in
+            uart)
+                case "$n" in
+                    serial@2500000) continue ;; # Keep primary debug UART0 protected
+                    serial@*) echo "$n" ;;
+                esac
+                ;;
+            i2c)
+                case "$n" in i2c@*) echo "$n" ;; esac
+                ;;
+            spi)
+                case "$n" in spi@*) echo "$n" ;; esac
+                ;;
+            pwm)
+                case "$n" in pwm@*|pwm0@*|pwm1@*|s_pwm0@*) echo "$n" ;; esac
+                ;;
+            can)
+                case "$n" in *can*) echo "$n" ;; esac
+                ;;
+            bus)
+                case "$n" in pcie@*|rfkill) echo "$n" ;; esac
+                ;;
+            all)
+                case "$n" in
+                    serial@2500000) continue ;;
+                    serial@*|i2c@*|spi@*|pwm@*|pwm0@*|pwm1@*|s_pwm0@*|*can*|pcie@*|rfkill) echo "$n" ;;
+                esac
+                ;;
+        esac
+    done
+}
+
+get_hw_node_status() {
+    local dtb="$1"
+    local node="$2"
+    local st
+    st=$(fdtget "$dtb" "/soc@3000000/${node}" status 2>/dev/null || echo "okay")
+    [ -z "$st" ] && st="okay"
+    echo "$st"
+}
+
+set_hw_node_status() {
+    local node="$1"
+    local new_status="$2"
+    local dtb
+    dtb=$(detect_board_dtb)
+    [ -n "$dtb" ] || { log_error "No /boot/board.dtb found."; return 1; }
+    ensure_fdt_tools || return 1
+    ensure_board_dtb_backup "$dtb"
+    fdtput -t s "$dtb" "/soc@3000000/${node}" status "$new_status"
+}
+
+hw_list_cli() {
+    local dtb
+    dtb=$(detect_board_dtb)
+    [ -n "$dtb" ] || { log_error "No /boot/board.dtb found."; return 1; }
+    ensure_fdt_tools || return 1
+    echo "DTB: $dtb"
+    local n st
+    for n in $(list_hw_nodes_for_category "$dtb" "all"); do
+        st=$(get_hw_node_status "$dtb" "$n")
+        printf "  %-22s %s\n" "$n" "$st"
+    done
+}
+
+hw_reset_dtb() {
+    local dtb
+    dtb=$(detect_board_dtb)
+    [ -n "$dtb" ] || { log_error "No /boot/board.dtb found."; return 1; }
+    if [ ! -f "${dtb}.orig" ]; then
+        log_info "No ${dtb}.orig backup exists (DTB is already at default)."
+        return 0
+    fi
+    cp -f "${dtb}.orig" "$dtb"
+    log_success "Restored ${dtb} from ${dtb}.orig. Reboot to take effect."
+}
+
+ui_hw_category_checklist() {
+    local dtb="$1"
+    local cat="$2"
+    local title="$3"
+    local nodes
+    nodes=$(list_hw_nodes_for_category "$dtb" "$cat")
+    if [ -z "$nodes" ]; then
+        show_msgbox "$title" "No ${cat} nodes found in ${dtb}."
+        return 0
+    fi
+
+    if [ "$UI_TOOL" = "text" ]; then
+        echo "=== $title ($dtb) ==="
+        local n st
+        for n in $nodes; do
+            st=$(get_hw_node_status "$dtb" "$n")
+            echo "  $n : $st"
+        done
+        read -r -p "Enter node name to toggle (or Enter to go back): " tnode
+        [ -z "$tnode" ] && return 0
+        st=$(get_hw_node_status "$dtb" "$tnode")
+        if [ "$st" = "okay" ]; then
+            set_hw_node_status "$tnode" "disabled"
+            echo "Set $tnode -> disabled (reboot to apply)"
+        else
+            set_hw_node_status "$tnode" "okay"
+            echo "Set $tnode -> okay (reboot to apply)"
+        fi
+        return 0
+    fi
+
+    local args=() n st state_flag
+    for n in $nodes; do
+        st=$(get_hw_node_status "$dtb" "$n")
+        if [ "$st" = "okay" ]; then
+            state_flag="ON"
+        else
+            state_flag="OFF"
+        fi
+        args+=("$n" "DT node /soc@3000000/$n" "$state_flag")
+    done
+
+    local selected
+    selected=$($UI_TOOL --title "$title"         --checklist "Select devices to ENABLE (Space to toggle, Enter to save):"         "$WT_HEIGHT" "$WT_WIDTH" "$WT_MENU_HEIGHT"         "${args[@]}"         3>&1 1>&2 2>&3) || return 0
+
+    local changed=0 want_status cur_status
+    for n in $nodes; do
+        if echo " $selected " | grep -q " "${n}" \| ${n} "; then
+            want_status="okay"
+        else
+            want_status="disabled"
+        fi
+        cur_status=$(get_hw_node_status "$dtb" "$n")
+        if [ "$cur_status" != "$want_status" ]; then
+            set_hw_node_status "$n" "$want_status"
+            changed=1
+        fi
+    done
+
+    if [ "$changed" -eq 1 ]; then
+        show_msgbox "Hardware Updated" "Updated ${dtb}.\n\nReboot to apply Device Tree changes."
+    fi
+}
+
+ui_hardware_menu() {
+    local dtb
+    dtb=$(detect_board_dtb)
+    if [ -z "$dtb" ]; then
+        show_msgbox "Hardware" "Could not find /boot/board.dtb."
+        return 1
+    fi
+    if ! ensure_fdt_tools; then
+        show_msgbox "Hardware" "Failed to install device-tree-compiler (fdtget/fdtput)."
+        return 1
+    fi
+
+    while true; do
+        calc_dimensions
+        local choice
+        if [ "$UI_TOOL" = "text" ]; then
+            echo "=== Hardware Devices ($dtb) ==="
+            echo "  1) UART Serial Ports (ttyS1..ttyS5)"
+            echo "  2) I2C Buses"
+            echo "  3) SPI Buses"
+            echo "  4) PWM Controllers & Channels"
+            echo "  5) CAN Bus"
+            echo "  6) PCIe / NVMe & Wi-Fi/BT (Optional)"
+            echo "  7) Reset all to board defaults"
+            echo "  0) Back"
+            read -r -p "Select [0-7]: " choice
+        else
+            choice=$($UI_TOOL --title "Hardware (Device Tree)"                 --menu "Toggle on-board peripherals in ${dtb} (reboot required):"                 "$WT_HEIGHT" "$WT_WIDTH" "$WT_MENU_HEIGHT"                 "1" "UART Serial Ports (ttyS0 protected)"                 "2" "I2C Buses"                 "3" "SPI Buses"                 "4" "PWM Controllers & Channels"                 "5" "CAN Bus"                 "6" "PCIe / NVMe & Wi-Fi/BT (Optional)"                 "7" "Reset all to board defaults"                 "0" "Back"                 3>&1 1>&2 2>&3) || break
+        fi
+
+        case "$choice" in
+            1) ui_hw_category_checklist "$dtb" "uart" "Hardware: UART Serial Ports" ;;
+            2) ui_hw_category_checklist "$dtb" "i2c" "Hardware: I2C Buses" ;;
+            3) ui_hw_category_checklist "$dtb" "spi" "Hardware: SPI Buses" ;;
+            4) ui_hw_category_checklist "$dtb" "pwm" "Hardware: PWM Controllers & Channels" ;;
+            5) ui_hw_category_checklist "$dtb" "can" "Hardware: CAN Bus" ;;
+            6) ui_hw_category_checklist "$dtb" "bus" "Hardware: PCIe / Wi-Fi" ;;
+            7) hw_reset_dtb && show_msgbox "Hardware Reset" "Restored ${dtb} from backup. Reboot to apply." ;;
+            0) break ;;
+            *) break ;;
+        esac
+    done
+}
+
+main_menu() {
     while :; do
         calc_dimensions
         local board_model cur_kver cur_gpu cur_cma cur_lvl
@@ -1803,6 +2032,7 @@ ui_main_menu() {
             echo "  3) Boot Kernel Verbosity (extlinux.conf loglevel)"
             echo "  4) System Diagnostics & Driver Status"
             echo "  5) Driver Modules & Backend (Advanced)"
+            echo "  6) Hardware (UART / I2C / SPI / PWM / CAN / PCIe)"
             echo "  0) Exit"
             read -r -p "Select [0-5]: " choice
         else
@@ -1814,6 +2044,7 @@ ui_main_menu() {
                 "3" "Boot Kernel Verbosity     (loglevel=${cur_lvl})" \
                 "4" "System Diagnostics & Installed Driver Status" \
                 "5" "Driver Modules & Backend  (AIC8800 / PowerVR / Offline)" \
+                "6" "Hardware Devices          (UART / I2C / SPI / PWM)" \
                 "0" "Exit a733-config" \
                 3>&1 1>&2 2>&3) || break
         fi
@@ -1824,6 +2055,7 @@ ui_main_menu() {
             3) ui_loglevel_menu ;;
             4) ui_diagnostics_screen ;;
             5) ui_advanced_menu ;;
+            6) ui_hardware_menu ;;
             0) break ;;
             *) break ;;
         esac
@@ -1903,6 +2135,10 @@ CLI_PAYMENT_ID=""
 CLI_OUTPUT_DIR=""
 CLI_NO_INSTALL=0
 DO_CHECK_HEALTH=0
+DO_HW_LIST=0
+CLI_HW_ENABLE=""
+CLI_HW_DISABLE=""
+DO_HW_RESET=0
 DO_STATUS=0
 DO_RECOMPILE=0
 CLI_GPU_DRIVER=""
@@ -2002,6 +2238,26 @@ while [ $# -gt 0 ]; do
             NON_INTERACTIVE=1
             shift
             ;;
+        --hw-list)
+            DO_HW_LIST=1
+            NON_INTERACTIVE=1
+            shift
+            ;;
+        --hw-enable)
+            CLI_HW_ENABLE="$2"
+            NON_INTERACTIVE=1
+            shift 2
+            ;;
+        --hw-disable)
+            CLI_HW_DISABLE="$2"
+            NON_INTERACTIVE=1
+            shift 2
+            ;;
+        --hw-reset)
+            DO_HW_RESET=1
+            NON_INTERACTIVE=1
+            shift
+            ;;
         --status)
             DO_STATUS=1
             NON_INTERACTIVE=1
@@ -2028,6 +2284,26 @@ if [ "$DO_CHECK_HEALTH" -eq 1 ]; then
     else
         exit 2
     fi
+fi
+
+# Handle --hw-list / --hw-enable / --hw-disable / --hw-reset
+if [ "$DO_HW_LIST" -eq 1 ]; then
+    hw_list_cli
+    exit $?
+fi
+if [ -n "$CLI_HW_ENABLE" ]; then
+    set_hw_node_status "$CLI_HW_ENABLE" "okay"
+    log_success "Enabled $CLI_HW_ENABLE in /boot/board.dtb. Reboot to apply."
+    exit $?
+fi
+if [ -n "$CLI_HW_DISABLE" ]; then
+    set_hw_node_status "$CLI_HW_DISABLE" "disabled"
+    log_success "Disabled $CLI_HW_DISABLE in /boot/board.dtb. Reboot to apply."
+    exit $?
+fi
+if [ "$DO_HW_RESET" -eq 1 ]; then
+    hw_reset_dtb
+    exit $?
 fi
 
 # Handle --gpu-status
