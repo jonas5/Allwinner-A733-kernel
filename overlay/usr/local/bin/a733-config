@@ -1793,6 +1793,35 @@ show_msgbox() {
     fi
 }
 
+update_self_a733_config() {
+    local branch="main"
+    case "$(uname -r)" in
+        7.*) branch="linux-7.4-wip" ;;
+    esac
+    local url="https://raw.githubusercontent.com/jonas5/Allwinner-A733-kernel/${branch}/overlay/usr/local/bin/a733-config"
+    local tmp_file
+    tmp_file=$(mktemp /tmp/a733-config.XXXXXX)
+    log_info "Downloading latest a733-config from ${branch}..."
+    if ! curl -fsSL --connect-timeout 5 --max-time 20 "$url" -o "$tmp_file"; then
+        rm -f "$tmp_file"
+        show_msgbox "Update Failed" "Could not download a733-config from:\n$url"
+        return 1
+    fi
+    if ! head -n 1 "$tmp_file" | grep -q "^#!/bin/bash" || ! bash -n "$tmp_file" 2>/dev/null; then
+        rm -f "$tmp_file"
+        show_msgbox "Update Failed" "Downloaded file failed syntax validation."
+        return 1
+    fi
+    install -m 0755 "$tmp_file" /usr/local/bin/a733-config
+    rm -f "$tmp_file"
+    if [ "$NON_INTERACTIVE" -eq 1 ]; then
+        log_success "Updated /usr/local/bin/a733-config from branch ${branch}."
+        return 0
+    fi
+    show_msgbox "Update Complete" "Updated a733-config from branch .\n\nReloading menu..."
+    exec /usr/local/bin/a733-config
+}
+
 detect_board_dtb() {
     if [ -f /boot/board.dtb ]; then
         echo "/boot/board.dtb"
@@ -2042,6 +2071,7 @@ ui_main_menu() {
             echo "  4) System Diagnostics & Driver Status"
             echo "  5) Driver Modules & Backend (Advanced)"
             echo "  6) Hardware (UART / I2C / SPI / PWM / CAN / PCIe)"
+            echo "  7) Update a733-config (from GitHub)"
             echo "  0) Exit"
             read -r -p "Select [0-5]: " choice
         else
@@ -2054,6 +2084,7 @@ ui_main_menu() {
                 "4" "System Diagnostics & Installed Driver Status" \
                 "5" "Driver Modules & Backend  (AIC8800 / PowerVR / Offline)" \
                 "6" "Hardware Devices          (UART / I2C / SPI / PWM)" \
+                "7" "Update a733-config        (Download latest from GitHub)" \
                 "0" "Exit a733-config" \
                 3>&1 1>&2 2>&3) || break
         fi
@@ -2065,6 +2096,7 @@ ui_main_menu() {
             4) ui_diagnostics_screen ;;
             5) ui_advanced_menu ;;
             6) ui_hardware_menu ;;
+            7) update_self_a733_config ;;
             0) break ;;
             *) break ;;
         esac
@@ -2148,6 +2180,7 @@ DO_HW_LIST=0
 CLI_HW_ENABLE=""
 CLI_HW_DISABLE=""
 DO_HW_RESET=0
+DO_UPDATE=0
 DO_STATUS=0
 DO_RECOMPILE=0
 CLI_GPU_DRIVER=""
@@ -2262,6 +2295,11 @@ while [ $# -gt 0 ]; do
             NON_INTERACTIVE=1
             shift 2
             ;;
+        --update)
+            DO_UPDATE=1
+            NON_INTERACTIVE=1
+            shift
+            ;;
         --hw-reset)
             DO_HW_RESET=1
             NON_INTERACTIVE=1
@@ -2312,6 +2350,10 @@ if [ -n "$CLI_HW_DISABLE" ]; then
 fi
 if [ "$DO_HW_RESET" -eq 1 ]; then
     hw_reset_dtb
+    exit $?
+fi
+if [ "$DO_UPDATE" -eq 1 ]; then
+    update_self_a733_config
     exit $?
 fi
 
