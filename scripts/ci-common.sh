@@ -326,6 +326,17 @@ CPU_SVC
   # 4. Remove upstream orangepi-build bogus literal-quoted serial-getty@'ttyS0'.service
   sudo rm -f "$mnt/etc/systemd/system/serial-getty@"*"'"* 2>/dev/null || true
 
+  # 4b. Install SD-to-NVMe helper and SPI-NOR boot0 (when available)
+  if [ -f "scripts/a733-sd-to-nvme.sh" ]; then
+    sudo mkdir -p "$mnt/usr/local/sbin"
+    sudo cp -f "scripts/a733-sd-to-nvme.sh" "$mnt/usr/local/sbin/a733-sd-to-nvme"
+    sudo chmod 0755 "$mnt/usr/local/sbin/a733-sd-to-nvme"
+  fi
+  if [ -f "boards/orangepi-4-pro/bootloader/boot0_spinor.fex" ] && grep -qi "Orange Pi 4 Pro" "$mnt/etc/armbian-release" "$mnt/etc/a733-release" 2>/dev/null; then
+    sudo mkdir -p "$mnt/usr/share/a733"
+    sudo cp -f "boards/orangepi-4-pro/bootloader/boot0_spinor.fex" "$mnt/usr/share/a733/boot0_spinor.fex"
+  fi
+
   # 5. Bound shutdown/reboot service stop timeout to 10s so clean unmount avoids dirty-journal fsck
   sudo mkdir -p "$mnt/etc/systemd/system.conf.d"
   printf "[Manager]\nDefaultTimeoutStopSec=10s\n" | sudo tee "$mnt/etc/systemd/system.conf.d/10-fast-shutdown.conf" >/dev/null

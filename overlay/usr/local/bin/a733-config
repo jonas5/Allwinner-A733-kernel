@@ -2077,6 +2077,40 @@ ui_hardware_menu() {
     done
 }
 
+ui_install_sd_to_nvme() {
+    [ -b /dev/nvme0n1 ] || {
+        show_msgbox "Install to NVMe" "No NVMe drive (/dev/nvme0n1) detected."
+        return 1
+    }
+    local root_src
+    root_src=$(findmnt -n -o SOURCE / 2>/dev/null || true)
+    case "$root_src" in
+        /dev/nvme*)
+            show_msgbox "Install to NVMe" "Already booted from NVMe (${root_src})."
+            return 0
+            ;;
+    esac
+    if [ "$UI_TOOL" = "text" ]; then
+        read -r -p "ERASE /dev/nvme0n1 and flash SPI-NOR for EDK2 NVMe boot? [y/N]: " ans
+        [[ "$ans" =~ ^[Yy]$ ]] || return 0
+    else
+        $UI_TOOL --title "Install SD to NVMe (EDK2)" --yesno             "This will ERASE all data on /dev/nvme0n1, copy this SD card OS to NVMe, and update SPI-NOR (/dev/mtd0) for standalone EDK2 NVMe boot.\n\nContinue?"             12 72 || return 0
+    fi
+    local nvme_script="/usr/local/sbin/a733-sd-to-nvme"
+    if [ ! -x "$nvme_script" ]; then
+        mkdir -p /usr/local/sbin /usr/share/a733
+        curl -fsSL "https://raw.githubusercontent.com/jonas5/Allwinner-A733-kernel/linux-7.4-wip/scripts/a733-sd-to-nvme.sh" -o "$nvme_script"
+        chmod 0755 "$nvme_script"
+    fi
+    if [ ! -f /usr/share/a733/boot0_spinor.fex ]; then
+        mkdir -p /usr/share/a733
+        curl -fsSL "https://raw.githubusercontent.com/jonas5/Allwinner-A733-kernel/linux-7.4-wip/boards/orangepi-4-pro/bootloader/boot0_spinor.fex" -o /usr/share/a733/boot0_spinor.fex || true
+    fi
+    "$nvme_script" --yes
+    echo ""
+    read -r -p "Press Enter to return to a733-config..." _
+}
+
 ui_main_menu() {
     while :; do
         calc_dimensions
@@ -2102,6 +2136,7 @@ ui_main_menu() {
             echo "  5) Driver Modules & Backend (Advanced)"
             echo "  6) Hardware (UART / I2C / SPI / PWM)"
             echo "  7) Update a733-config (from GitHub)"
+            echo "  8) Install SD to NVMe (EDK2)"
             echo "  0) Exit"
             read -r -p "Select [0-5]: " choice
         else
@@ -2115,6 +2150,7 @@ ui_main_menu() {
                 "5" "Driver Modules & Backend  (AIC8800 / PowerVR / Offline)" \
                 "6" "Hardware Devices          (UART / I2C / SPI / PWM)" \
                 "7" "Update a733-config        (Download latest from GitHub)" \
+                "8" "Install SD to NVMe        (Copy OS & Flash SPI-NOR)" \
                 "0" "Exit a733-config" \
                 3>&1 1>&2 2>&3) || break
         fi
@@ -2127,6 +2163,7 @@ ui_main_menu() {
             5) ui_advanced_menu ;;
             6) ui_hardware_menu ;;
             7) update_self_a733_config ;;
+            8) ui_install_sd_to_nvme ;;
             0) break ;;
             *) break ;;
         esac
