@@ -1780,7 +1780,6 @@ ui_advanced_menu() {
     done
 }
 
-ui_
 # ------------------------------------------------------------------------------
 # Hardware Device Tree Toggle (fdtget / fdtput on /boot/board.dtb)
 # ------------------------------------------------------------------------------
@@ -2009,7 +2008,7 @@ ui_hardware_menu() {
     done
 }
 
-main_menu() {
+ui_main_menu() {
     while :; do
         calc_dimensions
         local board_model cur_kver cur_gpu cur_cma cur_lvl
