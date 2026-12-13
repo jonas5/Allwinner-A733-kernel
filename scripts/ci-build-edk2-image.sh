@@ -125,8 +125,12 @@ PYEOF
 # 5. Build GRUB arm64-efi image
 GRUB_MOD_DIR="/usr/lib/grub/arm64-efi"
 if [ ! -d "$GRUB_MOD_DIR" ]; then
-  GRUB_DEB_PATH=$(curl -fsSL http://ports.ubuntu.com/ubuntu-ports/dists/noble-updates/main/binary-arm64/Packages.gz | zcat | awk '/^Package: grub-efi-arm64-bin$/{f=1} f && /^Filename:/{print $2; exit}')
-  [ -n "$GRUB_DEB_PATH" ] || GRUB_DEB_PATH=$(curl -fsSL http://ports.ubuntu.com/ubuntu-ports/dists/noble/main/binary-arm64/Packages.gz | zcat | awk '/^Package: grub-efi-arm64-bin$/{f=1} f && /^Filename:/{print $2; exit}')
+  curl -fsSL http://ports.ubuntu.com/ubuntu-ports/dists/noble-updates/main/binary-arm64/Packages.gz -o "${WORKDIR}/Packages-upd.gz"
+  GRUB_DEB_PATH=$(zcat "${WORKDIR}/Packages-upd.gz" | awk '/^Package: grub-efi-arm64-bin$/{f=1} f && /^Filename:/{print $2}' | head -n1)
+  if [ -z "$GRUB_DEB_PATH" ]; then
+    curl -fsSL http://ports.ubuntu.com/ubuntu-ports/dists/noble/main/binary-arm64/Packages.gz -o "${WORKDIR}/Packages-rel.gz"
+    GRUB_DEB_PATH=$(zcat "${WORKDIR}/Packages-rel.gz" | awk '/^Package: grub-efi-arm64-bin$/{f=1} f && /^Filename:/{print $2}' | head -n1)
+  fi
   [ -n "$GRUB_DEB_PATH" ] || { echo "ERROR: Could not locate grub-efi-arm64-bin .deb"; exit 1; }
   curl -fsSL "http://ports.ubuntu.com/ubuntu-ports/${GRUB_DEB_PATH}" -o "${WORKDIR}/grub-efi-arm64-bin.deb"
   rm -rf "${WORKDIR}/grub_pkg"
