@@ -1993,7 +1993,15 @@ ui_hw_category_checklist() {
     done
 
     if [ "$changed" -eq 1 ]; then
-        show_msgbox "Hardware Updated" "Updated ${dtb}.\n\nReboot to apply Device Tree changes."
+        if [ "$UI_TOOL" = "text" ]; then
+            echo "[WARNING] Updated ${dtb}. A reboot is required for hardware changes to take effect."
+            read -r -p "Reboot now? [y/N]: " rb
+            case "$rb" in y|Y) reboot ;; esac
+        else
+            if $UI_TOOL --title "Reboot Required" --yesno "Updated ${dtb}.\n\nWARNING: Hardware Device Tree changes will NOT take effect until you reboot.\n\nReboot now?" 11 66; then
+                reboot
+            fi
+        fi
     fi
 }
 
@@ -2330,12 +2338,12 @@ if [ "$DO_HW_LIST" -eq 1 ]; then
 fi
 if [ -n "$CLI_HW_ENABLE" ]; then
     set_hw_node_status "$CLI_HW_ENABLE" "okay"
-    log_info "Enabled $CLI_HW_ENABLE in /boot/board.dtb. Reboot to apply."
+    log_info "Enabled $CLI_HW_ENABLE in /boot/board.dtb. WARNING: Reboot required to take effect."
     exit $?
 fi
 if [ -n "$CLI_HW_DISABLE" ]; then
     set_hw_node_status "$CLI_HW_DISABLE" "disabled"
-    log_info "Disabled $CLI_HW_DISABLE in /boot/board.dtb. Reboot to apply."
+    log_info "Disabled $CLI_HW_DISABLE in /boot/board.dtb. WARNING: Reboot required to take effect."
     exit $?
 fi
 if [ "$DO_HW_RESET" -eq 1 ]; then
