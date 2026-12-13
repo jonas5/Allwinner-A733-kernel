@@ -325,6 +325,10 @@ CPU_SVC
 
   # 4. Remove upstream orangepi-build bogus literal-quoted serial-getty@'ttyS0'.service
   sudo rm -f "$mnt/etc/systemd/system/serial-getty@"*"'"* 2>/dev/null || true
+
+  # 5. Bound shutdown/reboot service stop timeout to 10s so clean unmount avoids dirty-journal fsck
+  sudo mkdir -p "$mnt/etc/systemd/system.conf.d"
+  printf "[Manager]\nDefaultTimeoutStopSec=10s\n" | sudo tee "$mnt/etc/systemd/system.conf.d/10-fast-shutdown.conf" >/dev/null
 }
 
 # Configure tty1 + ttyS0 UART console and bootsplash per board.
