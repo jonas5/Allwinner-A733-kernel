@@ -58,7 +58,7 @@ jobs:
             debootstrap qemu-user-static binfmt-support u-boot-tools rsync cpio \
             kmod parted dosfstools fdisk xz-utils curl wget zstd pigz python3 \
             device-tree-compiler dialog lzop libyaml-dev pkg-config swig python3-dev \
-            uuid-dev nasm acpica-tools grub-efi-arm64-bin imagemagick
+            uuid-dev nasm acpica-tools grub-common imagemagick
 
       - name: Clone base harness & AIC8800D80 driver
         run: |

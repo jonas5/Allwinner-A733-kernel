@@ -122,7 +122,17 @@ print(f"Gate B PASS: {out_pkg} ({len(pkg):#x} bytes, sha256={hashlib.sha256(pkg)
 PYEOF
 
 # 5. Build GRUB arm64-efi image
-grub-mkimage -O arm64-efi -o "${WORKDIR}/BOOTAA64.EFI" -p /EFI/BOOT \
+GRUB_MOD_DIR="/usr/lib/grub/arm64-efi"
+if [ ! -d "$GRUB_MOD_DIR" ]; then
+  GRUB_DEB_PATH=$(curl -fsSL http://ports.ubuntu.com/ubuntu-ports/dists/noble-updates/main/binary-arm64/Packages.gz | zcat | awk '/^Package: grub-efi-arm64-bin$/{f=1} f && /^Filename:/{print $2; exit}')
+  [ -n "$GRUB_DEB_PATH" ] || GRUB_DEB_PATH=$(curl -fsSL http://ports.ubuntu.com/ubuntu-ports/dists/noble/main/binary-arm64/Packages.gz | zcat | awk '/^Package: grub-efi-arm64-bin$/{f=1} f && /^Filename:/{print $2; exit}')
+  [ -n "$GRUB_DEB_PATH" ] || { echo "ERROR: Could not locate grub-efi-arm64-bin .deb"; exit 1; }
+  curl -fsSL "http://ports.ubuntu.com/ubuntu-ports/${GRUB_DEB_PATH}" -o "${WORKDIR}/grub-efi-arm64-bin.deb"
+  rm -rf "${WORKDIR}/grub_pkg"
+  dpkg-deb -x "${WORKDIR}/grub-efi-arm64-bin.deb" "${WORKDIR}/grub_pkg"
+  GRUB_MOD_DIR="${WORKDIR}/grub_pkg/usr/lib/grub/arm64-efi"
+fi
+grub-mkimage -d "$GRUB_MOD_DIR" -O arm64-efi -o "${WORKDIR}/BOOTAA64.EFI" -p /EFI/BOOT \
   part_gpt part_msdos fat ext2 normal linux boot configfile search search_fs_uuid echo test
 
 # 6. Repack U-Boot image -> 2-partition EDK2 image (p1: 128M FAT32 ESP, p2: ext4 rootfs)
