@@ -1783,6 +1783,16 @@ ui_advanced_menu() {
 # ------------------------------------------------------------------------------
 # Hardware Device Tree Toggle (fdtget / fdtput on /boot/board.dtb)
 # ------------------------------------------------------------------------------
+show_msgbox() {
+    local title="$1"
+    local msg="$2"
+    if [ "$UI_TOOL" = "text" ]; then
+        echo "[$title] $msg"
+    else
+        $UI_TOOL --title "$title" --msgbox "$msg" 10 66
+    fi
+}
+
 detect_board_dtb() {
     if [ -f /boot/board.dtb ]; then
         echo "/boot/board.dtb"
