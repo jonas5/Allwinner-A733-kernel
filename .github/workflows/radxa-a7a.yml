@@ -57,7 +57,8 @@ jobs:
             bison flex bc libssl-dev libncurses-dev libelf-dev \
             debootstrap qemu-user-static binfmt-support u-boot-tools rsync cpio \
             kmod parted dosfstools fdisk xz-utils curl wget zstd pigz python3 \
-            device-tree-compiler dialog lzop libyaml-dev pkg-config swig python3-dev
+            device-tree-compiler dialog lzop libyaml-dev pkg-config swig python3-dev \
+            uuid-dev nasm acpica-tools grub-efi-arm64-bin imagemagick
 
       - name: Clone base harness & AIC8800D80 driver
         run: |
@@ -123,6 +124,15 @@ jobs:
           RELEASE: ${{ inputs.release || 'trixie' }}
           FLAVOUR: ${{ inputs.flavour || 'minimal' }}
         run: bash ./scripts/ci-customize-image.sh
+
+      - name: Build EDK2 Image for Radxa Cubie A7A
+        env:
+          BOARD_DIR: radxa-a7a
+          BOARD_NAME: "Radxa Cubie A7A"
+          IMG_PREFIX: Radxa-Cubie-A7A
+          RELEASE: ${{ inputs.release || 'trixie' }}
+          FLAVOUR: ${{ inputs.flavour || 'minimal' }}
+        run: bash ./scripts/ci-build-edk2-image.sh
 
       - name: Publish Radxa Cubie A7A GitHub Release
         if: ${{ github.event_name == 'schedule' || inputs.publish_release }}
