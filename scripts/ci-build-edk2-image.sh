@@ -54,6 +54,7 @@ mkdir -p "$EDK2_DIR/Platform" "$EDK2_DIR/Silicon"
 ln -sfn "$OVERLAY_DIR/Platform/OrangePi" "$EDK2_DIR/Platform/OrangePi"
 ln -sfn "$OVERLAY_DIR/Platform/Radxa"    "$EDK2_DIR/Platform/Radxa"
 ln -sfn "$OVERLAY_DIR/Silicon/Allwinner" "$EDK2_DIR/Silicon/Allwinner"
+ln -sfn "$OVERLAY_DIR/Silicon/Synopsys"  "$EDK2_DIR/Silicon/Synopsys"
 
 for p in "$OVERLAY_DIR"/patches/*.patch; do
   git -C "$EDK2_DIR" apply --check "$p" 2>/dev/null && git -C "$EDK2_DIR" apply "$p" || true
