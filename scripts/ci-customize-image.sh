@@ -461,6 +461,20 @@ if { [ ! -x "$MNT/sbin/wpa_supplicant" ] && [ ! -x "$MNT/usr/sbin/wpa_supplicant
   sudo umount "$MNT/sys" "$MNT/proc" "$MNT/dev"
 fi
 
+# 5b. Pre-install linux-headers deb inside the image if present and space allows
+KHDR_DEB=$(find orangepi-build/output/debs -maxdepth 1 -name "linux-headers-next-*.deb" | head -n 1 || true)
+if [ -n "$KHDR_DEB" ] && [ -f "$KHDR_DEB" ]; then
+  AVAIL_MB=$(df -Pm "$MNT" | awk 'NR==2 {print $4}')
+  if [ "${AVAIL_MB:-0}" -ge 150 ]; then
+    echo "[*] Installing $(basename "$KHDR_DEB") into image (${AVAIL_MB}MB free)..."
+    sudo cp -f "$KHDR_DEB" "$MNT/tmp/linux-headers.deb"
+    sudo chroot "$MNT" dpkg -i /tmp/linux-headers.deb || true
+    sudo rm -f "$MNT/tmp/linux-headers.deb"
+  else
+    echo "[!] Skipping linux-headers install (only ${AVAIL_MB:-0}MB free)"
+  fi
+fi
+
 # 6. Strip private WireGuard config
 sudo rm -f "$MNT/etc/wireguard/wg0.conf" "$MNT/etc/systemd/system/multi-user.target.wants/wg-quick@wg0.service"
 
