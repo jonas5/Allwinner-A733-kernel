@@ -1878,16 +1878,10 @@ list_hw_nodes_for_category() {
             pwm)
                 case "$n" in pwm@*|pwm0@*|pwm1@*|s_pwm0@*) echo "$n" ;; esac
                 ;;
-            can)
-                case "$n" in *can*) echo "$n" ;; esac
-                ;;
-            bus)
-                case "$n" in pcie@*|rfkill) echo "$n" ;; esac
-                ;;
             all)
                 case "$n" in
                     serial@2500000) continue ;;
-                    serial@*|i2c@*|spi@*|pwm@*|pwm0@*|pwm1@*|s_pwm0@*|*can*|pcie@*|rfkill) echo "$n" ;;
+                    serial@*|i2c@*|spi@*|pwm@*|pwm0@*|pwm1@*|s_pwm0@*) echo "$n" ;;
                 esac
                 ;;
         esac
@@ -2024,13 +2018,11 @@ ui_hardware_menu() {
             echo "  2) I2C Buses"
             echo "  3) SPI Buses"
             echo "  4) PWM Controllers & Channels"
-            echo "  5) CAN Bus"
-            echo "  6) PCIe / NVMe & Wi-Fi/BT (Optional)"
-            echo "  7) Reset all to board defaults"
+            echo "  5) Reset all to board defaults"
             echo "  0) Back"
-            read -r -p "Select [0-7]: " choice
+            read -r -p "Select [0-5]: " choice
         else
-            choice=$($UI_TOOL --title "Hardware (Device Tree)"                 --menu "Toggle on-board peripherals in ${dtb} (reboot required):"                 "$WT_HEIGHT" "$WT_WIDTH" "$WT_MENU_HEIGHT"                 "1" "UART Serial Ports (ttyS0 protected)"                 "2" "I2C Buses"                 "3" "SPI Buses"                 "4" "PWM Controllers & Channels"                 "5" "CAN Bus"                 "6" "PCIe / NVMe & Wi-Fi/BT (Optional)"                 "7" "Reset all to board defaults"                 "0" "Back"                 3>&1 1>&2 2>&3) || break
+            choice=$($UI_TOOL --title "Hardware (Device Tree)"                 --menu "Toggle on-board peripherals in ${dtb} (reboot required):"                 "$WT_HEIGHT" "$WT_WIDTH" "$WT_MENU_HEIGHT"                 "1" "UART Serial Ports (ttyS0 protected)"                 "2" "I2C Buses"                 "3" "SPI Buses"                 "4" "PWM Controllers & Channels"                 "5" "Reset all to board defaults"                 "0" "Back"                 3>&1 1>&2 2>&3) || break
         fi
 
         case "$choice" in
@@ -2038,9 +2030,7 @@ ui_hardware_menu() {
             2) ui_hw_category_checklist "$dtb" "i2c" "Hardware: I2C Buses" ;;
             3) ui_hw_category_checklist "$dtb" "spi" "Hardware: SPI Buses" ;;
             4) ui_hw_category_checklist "$dtb" "pwm" "Hardware: PWM Controllers & Channels" ;;
-            5) ui_hw_category_checklist "$dtb" "can" "Hardware: CAN Bus" ;;
-            6) ui_hw_category_checklist "$dtb" "bus" "Hardware: PCIe / Wi-Fi" ;;
-            7) hw_reset_dtb && show_msgbox "Hardware Reset" "Restored ${dtb} from backup. Reboot to apply." ;;
+            5) hw_reset_dtb && show_msgbox "Hardware Reset" "Restored ${dtb} from backup. Reboot to apply." ;;
             0) break ;;
             *) break ;;
         esac
@@ -2070,7 +2060,7 @@ ui_main_menu() {
             echo "  3) Boot Kernel Verbosity (extlinux.conf loglevel)"
             echo "  4) System Diagnostics & Driver Status"
             echo "  5) Driver Modules & Backend (Advanced)"
-            echo "  6) Hardware (UART / I2C / SPI / PWM / CAN / PCIe)"
+            echo "  6) Hardware (UART / I2C / SPI / PWM)"
             echo "  7) Update a733-config (from GitHub)"
             echo "  0) Exit"
             read -r -p "Select [0-5]: " choice
