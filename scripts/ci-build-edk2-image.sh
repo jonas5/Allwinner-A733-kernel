@@ -145,8 +145,7 @@ UBOOT_IMG="${WORKDIR}/uboot.img"
 EDK2_IMG="${WORKDIR}/edk2.img"
 xz -dc "$UBOOT_XZ" > "$UBOOT_IMG"
 
-P1_START=$(sfdisk -d "$UBOOT_IMG" | awk -F'start=|,' '/start=/{if(!v) v=$2} END{print v}' | tr -d " ")
-P1_SIZE=$(sfdisk -d "$UBOOT_IMG" | awk -F'size=|,' '/size=/{if(!v) v=$2} END{print v}' | tr -d " ")
+read -r P1_START P1_SIZE < <(sfdisk -J "$UBOOT_IMG" | python3 -c 'import json,sys; p=json.load(sys.stdin)["partitiontable"]["partitions"][0]; print(p["start"], p["size"])')
 ESP_SECTORS=$((128 * 1024 * 2)) # 128 MiB = 262144 sectors
 P2_START=$((P1_START + ESP_SECTORS))
 TOTAL_BYTES=$(( (P2_START + P1_SIZE + 2048) * 512 ))
