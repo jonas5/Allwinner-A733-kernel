@@ -312,6 +312,8 @@ CPU_SVC
   sudo ln -sf /etc/systemd/system/cpuidle-stabilize.service "$mnt/etc/systemd/system/basic.target.wants/cpuidle-stabilize.service"
 
   # 3. PowerVR module load & rootfs rw safety
+  sudo mkdir -p "$mnt/etc/modprobe.d"
+  echo "options powervr exp_hw_support=1" | sudo tee "$mnt/etc/modprobe.d/powervr.conf" >/dev/null
   if [ -f "overlay/etc/systemd/system/powervr-load.service" ]; then
     sudo cp -f "overlay/etc/systemd/system/powervr-load.service" "$mnt/etc/systemd/system/powervr-load.service"
     sudo ln -sf /etc/systemd/system/powervr-load.service "$mnt/etc/systemd/system/sysinit.target.wants/powervr-load.service"
