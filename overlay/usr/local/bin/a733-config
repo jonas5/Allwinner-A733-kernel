@@ -1897,6 +1897,36 @@ get_hw_node_status() {
     echo "$st"
 }
 
+sync_efi_board_dtb() {
+    local dtb="$1"
+    [ -f "$dtb" ] || return 0
+    if [ -f /boot/efi/board.dtb ]; then
+        cp -f "$dtb" /boot/efi/board.dtb
+        sync
+        return 0
+    fi
+    [ -d /sys/firmware/efi ] || return 0
+    local root_src esp_dev mnt
+    root_src=$(findmnt -n -o SOURCE / 2>/dev/null || true)
+    if [[ "$root_src" =~ ^(/dev/mmcblk[0-9]+|/dev/nvme[0-9]+n[0-9]+)p[0-9]+$ ]]; then
+        esp_dev="${BASH_REMATCH[1]}p1"
+    elif [[ "$root_src" =~ ^(/dev/sd[a-z]+)[0-9]+$ ]]; then
+        esp_dev="${BASH_REMATCH[1]}1"
+    else
+        esp_dev=$(blkid -t TYPE=vfat -o device 2>/dev/null | head -n1 || true)
+    fi
+    [ -b "$esp_dev" ] || return 0
+    mnt=$(mktemp -d /tmp/a733-esp.XXXXXX)
+    if mount "$esp_dev" "$mnt" 2>/dev/null; then
+        if [ -f "$mnt/board.dtb" ] || [ -f "$mnt/EFI/BOOT/grub.cfg" ]; then
+            cp -f "$dtb" "$mnt/board.dtb"
+            sync
+        fi
+        umount "$mnt" 2>/dev/null || true
+    fi
+    rmdir "$mnt" 2>/dev/null || true
+}
+
 set_hw_node_status() {
     local node="$1"
     local new_status="$2"
@@ -1906,6 +1936,7 @@ set_hw_node_status() {
     ensure_fdt_tools || return 1
     ensure_board_dtb_backup "$dtb"
     fdtput -t s "$dtb" "/soc@3000000/${node}" status "$new_status"
+    sync_efi_board_dtb "$dtb"
 }
 
 hw_list_cli() {
@@ -1930,6 +1961,7 @@ hw_reset_dtb() {
         return 0
     fi
     cp -f "${dtb}.orig" "$dtb"
+    sync_efi_board_dtb "$dtb"
     log_info "Restored ${dtb} from ${dtb}.orig. Reboot to take effect."
 }
 
