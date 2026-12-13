@@ -5172,10 +5172,8 @@ index 000000000..808baf283
 +		regulator-min-microvolt = <5000000>;
 +		regulator-max-microvolt = <5000000>;
 +		regulator-enable-ramp-delay = <1000>;
-+		//gpio = <&pio PB 7 GPIO_ACTIVE_HIGH>;
-+		//enable-active-high;
-+		gpio = <&pio PB 7 GPIO_ACTIVE_LOW>;
-+		enable-active-low;
++		gpio = <&pio PB 7 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
 +		regulator-always-on;
 +		regulator-boot-on;
 +	};
