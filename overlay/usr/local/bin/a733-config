@@ -1815,7 +1815,7 @@ update_self_a733_config() {
     install -m 0755 "$tmp_file" /usr/local/bin/a733-config
     rm -f "$tmp_file"
     if [ "$NON_INTERACTIVE" -eq 1 ]; then
-        log_success "Updated /usr/local/bin/a733-config from branch ${branch}."
+        log_info "Updated /usr/local/bin/a733-config from branch ${branch}."
         return 0
     fi
     show_msgbox "Update Complete" "Updated a733-config from branch .\n\nReloading menu..."
@@ -1936,7 +1936,7 @@ hw_reset_dtb() {
         return 0
     fi
     cp -f "${dtb}.orig" "$dtb"
-    log_success "Restored ${dtb} from ${dtb}.orig. Reboot to take effect."
+    log_info "Restored ${dtb} from ${dtb}.orig. Reboot to take effect."
 }
 
 ui_hw_category_checklist() {
@@ -2340,12 +2340,12 @@ if [ "$DO_HW_LIST" -eq 1 ]; then
 fi
 if [ -n "$CLI_HW_ENABLE" ]; then
     set_hw_node_status "$CLI_HW_ENABLE" "okay"
-    log_success "Enabled $CLI_HW_ENABLE in /boot/board.dtb. Reboot to apply."
+    log_info "Enabled $CLI_HW_ENABLE in /boot/board.dtb. Reboot to apply."
     exit $?
 fi
 if [ -n "$CLI_HW_DISABLE" ]; then
     set_hw_node_status "$CLI_HW_DISABLE" "disabled"
-    log_success "Disabled $CLI_HW_DISABLE in /boot/board.dtb. Reboot to apply."
+    log_info "Disabled $CLI_HW_DISABLE in /boot/board.dtb. Reboot to apply."
     exit $?
 fi
 if [ "$DO_HW_RESET" -eq 1 ]; then
