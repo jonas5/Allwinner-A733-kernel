@@ -5137,7 +5137,7 @@ new file mode 100644
 index 000000000..808baf283
 --- /dev/null
 +++ b/arch/arm64/boot/dts/allwinner/sun60i-a733-orangepi-4-pro.dts
-@@ -0,0 +1,3834 @@
+@@ -0,0 +1,3832 @@
 +// SPDX-License-Identifier: (GPL-2.0+ or MIT)
 +
 +/dts-v1/;
