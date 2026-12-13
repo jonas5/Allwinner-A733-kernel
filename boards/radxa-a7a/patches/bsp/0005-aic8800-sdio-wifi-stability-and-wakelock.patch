@@ -1,0 +1,48 @@
+--- a/bsp/drivers/net/wireless/aic8800/usb/aic8800_fdrv/aicwf_sdio.c	2026-10-26 11:39:21.240006773 +0100
++++ b/bsp/drivers/net/wireless/aic8800/usb/aic8800_fdrv/aicwf_sdio.c	2026-10-26 13:44:36.883367603 +0100
+@@ -848,8 +848,11 @@
+         tx_priv->tail += allign_len;
+     }
+ 
+-    start_ptr[0] = ((tx_priv->tail - start_ptr - 4) & 0xff);
+-    start_ptr[1] = (((tx_priv->tail - start_ptr - 4)>>8) & 0x0f);
++    /* On AIC8800D80, start_ptr[0..3] contains length and CRC8 and must not be overwritten */
++    if (tx_priv->sdiodev->chipid != PRODUCT_ID_AIC8800D80) {
++        start_ptr[0] = ((tx_priv->tail - start_ptr - 4) & 0xff);
++        start_ptr[1] = (((tx_priv->tail - start_ptr - 4)>>8) & 0x0f);
++    }
+     tx_priv->aggr_buf->dev = pkt->dev;
+ 
+     if(!txhdr->sw_hdr->need_cfm) {
+--- a/bsp/drivers/net/wireless/aic8800/usb/aic8800_fdrv/rwnx_tx.c	2026-10-26 11:39:21.243006750 +0100
++++ b/bsp/drivers/net/wireless/aic8800/usb/aic8800_fdrv/rwnx_tx.c	2026-10-26 13:44:36.886367579 +0100
+@@ -643,8 +643,7 @@
+ #else
+ #ifdef  AICWF_SDIO_SUPPORT
+     if( ((sw_txhdr->desc.host.flags & TXU_CNTRL_MGMT) && \
+-	((*(skb->data+sw_txhdr->headroom)==0xd0) || (*(skb->data+sw_txhdr->headroom)==0x10) || (*(skb->data+sw_txhdr->headroom)==0x30))) || \
+-        (sw_txhdr->desc.host.ethertype == 0x8e88) ) { // 0xd0:Action, 0x10:AssocRsp, 0x8e88:EAPOL
++	((*(skb->data+sw_txhdr->headroom)==0xd0) || (*(skb->data+sw_txhdr->headroom)==0x10) || (*(skb->data+sw_txhdr->headroom)==0x30))) ) { // 0xd0:Action, 0x10:AssocRsp
+         sw_txhdr->need_cfm = 1;
+         sw_txhdr->desc.host.status_desc_addr = ((1<<31) | rwnx_hw->sdio_env.txdesc_free_idx[0]);
+         aicwf_sdio_host_txdesc_push(&(rwnx_hw->sdio_env), 0, (long)skb);
+--- a/bsp/drivers/net/wireless/aic8800/usb/aic8800_fdrv/rwnx_wakelock.c	2026-10-25 16:58:47.180184174 +0100
++++ b/bsp/drivers/net/wireless/aic8800/usb/aic8800_fdrv/rwnx_wakelock.c	2026-10-26 13:44:36.887367571 +0100
+@@ -74,11 +74,12 @@
+ void aicwf_wakeup_lock_init(struct rwnx_hw *rwnx_hw)
+ {
+ 	#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 16, 0)
+-	 struct aic_usb_dev *usbdev = rwnx_hw->usbdev;
+-	rwnx_hw->ws_tx = rwnx_wakeup_register(usbdev->dev, "rwnx_tx_wakelock");
+-	rwnx_hw->ws_rx = rwnx_wakeup_register(usbdev->dev,"rwnx_rx_wakelock");
+-	rwnx_hw->ws_irqrx = rwnx_wakeup_register(usbdev->dev, "rwnx_irqrx_wakelock");
+-	rwnx_hw->ws_pwrctrl = rwnx_wakeup_register(usbdev->dev, "rwnx_pwrcrl_wakelock");
++	struct aic_usb_dev *usbdev = rwnx_hw->usbdev;
++	struct device *dev = (usbdev && usbdev->dev) ? usbdev->dev : rwnx_hw->dev;
++	rwnx_hw->ws_tx = rwnx_wakeup_register(dev, "rwnx_tx_wakelock");
++	rwnx_hw->ws_rx = rwnx_wakeup_register(dev, "rwnx_rx_wakelock");
++	rwnx_hw->ws_irqrx = rwnx_wakeup_register(dev, "rwnx_irqrx_wakelock");
++	rwnx_hw->ws_pwrctrl = rwnx_wakeup_register(dev, "rwnx_pwrcrl_wakelock");
+ 	#else
+ 	rwnx_hw->ws_tx = rwnx_wakeup_init("rwnx_tx_wakelock");
+ 	rwnx_hw->ws_rx = rwnx_wakeup_init("rwnx_rx_wakelock");
