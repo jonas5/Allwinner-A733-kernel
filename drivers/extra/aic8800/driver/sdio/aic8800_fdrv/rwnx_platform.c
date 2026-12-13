@@ -1228,7 +1228,7 @@ static int parse_key_val(const char *str, const char *key, char *val)
 		p--;
 
 	p++;
-	strncpy(val, dst, p -dst);
+	strscpy(val, dst, p -dst);
 	val[p - dst] = 0;
 	return 0;
 }
@@ -2839,7 +2839,7 @@ int ParseQualifiedString(char *In, u32 *Start, char *Out, char LeftQualifier, ch
     if (c == '\0')
         return 0;
     j = (*Start) - 2;
-    strncpy((char *)Out, (const char *)(In + i), j - i + 1);
+    strscpy((char *)Out, (const char *)(In + i), j - i + 1);
     return 1;
 }
 
@@ -3052,7 +3052,7 @@ void rwnx_plat_powerlimit_parsing(char *buffer, int size)
 					goto exit;
 				}
 
-				strncpy(reg_name[forCnt], szLine + i_cc, i - i_cc);
+				strscpy(reg_name[forCnt], szLine + i_cc, i - i_cc);
 				reg_name[forCnt][i - i_cc] = '\0';
 				AICWFDBG(LOGINFO, "reg_name: %s\n", reg_name[forCnt]);
 

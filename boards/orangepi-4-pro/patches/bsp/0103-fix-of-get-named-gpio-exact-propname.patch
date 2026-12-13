@@ -1,0 +1,52 @@
+diff -ruN of_gpio_old/bsp/include/linux/of_gpio.h of_gpio_new/bsp/include/linux/of_gpio.h
+--- a/bsp/include/linux/of_gpio.h	2026-12-13 01:11:08.846931834 +0000
++++ b/bsp/include/linux/of_gpio.h	2026-12-13 01:11:08.850931887 +0000
+@@ -4,12 +4,46 @@
+ #include <linux/property.h>
+ #include <linux/gpio.h>
+ #include <linux/gpio/consumer.h>
++#include <linux/gpio/driver.h>
+ 
+ static inline int of_get_named_gpio(struct device_node *np, const char *propname, int index)
+ {
+-	struct gpio_desc *d = fwnode_gpiod_get_index(of_fwnode_handle(np), propname, index, GPIOD_ASIS, NULL);
+-	return IS_ERR(d) ? PTR_ERR(d) : desc_to_gpio(d);
++	struct of_phandle_args gpiospec;
++	struct gpio_device *gdev;
++	struct gpio_chip *gc;
++	struct gpio_desc *desc;
++	int hwnum, ret;
++
++	if (!np || !propname)
++		return -EINVAL;
++
++	ret = of_parse_phandle_with_args(np, propname, "#gpio-cells", index, &gpiospec);
++	if (!ret) {
++		gdev = gpio_device_find_by_fwnode(of_fwnode_handle(gpiospec.np));
++		of_node_put(gpiospec.np);
++		if (!gdev)
++			return -EPROBE_DEFER;
++		gc = gpio_device_get_chip(gdev);
++		if (!gc) {
++			gpio_device_put(gdev);
++			return -ENODEV;
++		}
++		hwnum = gc->of_xlate ? gc->of_xlate(gc, &gpiospec, NULL) :
++			(gpiospec.args_count > 0 ? gpiospec.args[0] : -EINVAL);
++		if (hwnum < 0) {
++			gpio_device_put(gdev);
++			return hwnum;
++		}
++		desc = gpio_device_get_desc(gdev, hwnum);
++		ret = IS_ERR(desc) ? PTR_ERR(desc) : desc_to_gpio(desc);
++		gpio_device_put(gdev);
++		return ret;
++	}
++
++	desc = fwnode_gpiod_get_index(of_fwnode_handle(np), propname, index, GPIOD_ASIS, NULL);
++	return IS_ERR(desc) ? PTR_ERR(desc) : desc_to_gpio(desc);
+ }
++
+ static inline void gpio_set_value_cansleep(unsigned int gpio, int value)
+ {
+ 	gpiod_set_value_cansleep(gpio_to_desc(gpio), value);
