@@ -26,6 +26,9 @@ case "$BOARD_DIR" in
 esac
 
 UBOOT_XZ=$(ls -1 "${IMG_PREFIX}_${RELEASE}_${FLAVOUR}_linux"*.img.xz 2>/dev/null | grep -v -- "-edk2\.img\.xz$" | head -n1 || true)
+if [ -z "$UBOOT_XZ" ] && [ "$RELEASE" = "archlinux" ] && [ "$FLAVOUR" = "minimal" ]; then
+  UBOOT_XZ=$(ls -1 "${IMG_PREFIX}_archlinux_latest_linux"*.img.xz 2>/dev/null | grep -v -- "-edk2\.img\.xz$" | head -n1 || true)
+fi
 if [ -z "$UBOOT_XZ" ] || [ ! -f "$UBOOT_XZ" ]; then
   echo "ERROR: Base U-Boot image ${IMG_PREFIX}_${RELEASE}_${FLAVOUR}_linux*.img.xz not found"
   exit 1

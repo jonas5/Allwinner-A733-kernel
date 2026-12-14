@@ -36,7 +36,7 @@ fi
 VMLINUX_SRC=$(find "$TMP_DEBS/kimg/boot" -maxdepth 1 -type f -name "vmlinux-*" | head -n 1)
 test -f "$VMLINUX_SRC"
 KVER_FULL=$(basename "$VMLINUX_SRC" | sed "s/^vmlinux-//")
-KVER_RAW=$(echo "$KVER_FULL" | grep -oP "^6\.[0-9]+(\.[0-9]+)?" || echo "6.18")
+KVER_RAW=$(echo "$KVER_FULL" | grep -oP "^[0-9]+\.[0-9]+(\.[0-9]+)?" || echo "7.4.0")
 
 ARCH_TAR="${WORK_TMP}/ArchLinuxARM-aarch64-latest.tar.gz"
 if [ ! -f "$ARCH_TAR" ]; then
