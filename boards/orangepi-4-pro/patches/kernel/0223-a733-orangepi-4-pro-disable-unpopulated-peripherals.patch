@@ -12,7 +12,7 @@
 @@ -1559,7 +1561,7 @@
  // 	usb_detect_type = <0x1>;
  // #endif
- 	usb_detect_type = <0x1>;
+ 	usb_detect_type = <0x0>;
 -	usb_detect_mode = <0x2>;
 +	usb_detect_mode = <0x0>;
  	usb_id_gpio;
