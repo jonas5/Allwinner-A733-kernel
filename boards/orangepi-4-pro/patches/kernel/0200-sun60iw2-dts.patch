@@ -5172,8 +5172,8 @@ index 000000000..808baf283
 +		regulator-min-microvolt = <5000000>;
 +		regulator-max-microvolt = <5000000>;
 +		regulator-enable-ramp-delay = <1000>;
-+		gpio = <&pio PB 7 GPIO_ACTIVE_HIGH>;
-+		enable-active-high;
++		gpio = <&pio PB 7 GPIO_ACTIVE_LOW>;
++		enable-active-low;
 +		regulator-always-on;
 +		regulator-boot-on;
 +	};
@@ -6701,13 +6701,13 @@ index 000000000..808baf283
 + */
 +&usbc0 {
 +	device_type = "usbc0";
-+	usb_port_type = <0x2>;
++	usb_port_type = <0x1>;
 +// #ifdef TYPEC_DP
 +// 	usb_detect_type = <0x3>;
 +// #else
 +// 	usb_detect_type = <0x1>;
 +// #endif
-+	usb_detect_type = <0x1>;
++	usb_detect_type = <0x0>;
 +	usb_detect_mode = <0x2>;
 +	usb_id_gpio;
 +	//enable-active-high;
