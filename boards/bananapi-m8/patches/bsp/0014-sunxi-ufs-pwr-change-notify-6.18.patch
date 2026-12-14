@@ -1,0 +1,20 @@
+--- a/bsp/drivers/ufs/sunxi-ufs-platform.c
++++ b/bsp/drivers/ufs/sunxi-ufs-platform.c
+@@ -841,7 +841,7 @@
+ }
+ 
+ 
+-#if (LINUX_VERSION_CODE < KERNEL_VERSION(7, 1, 0))
++#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 18, 0))
+ static int sunxi_ufs_pwr_change_notify(struct ufs_hba *hba,
+ 				     enum ufs_notify_change_status stage,
+ 				     const struct ufs_pa_layer_attr *dev_max_params,
+@@ -859,7 +859,7 @@
+ 	dev_dbg(hba->dev, pm lvl 5:ufs power down and link offn);
+ 
+ 	switch (stage) {
+-#if (LINUX_VERSION_CODE < KERNEL_VERSION(7, 1, 0))
++#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 18, 0))
+ 	case PRE_CHANGE:
+ 		ret = sunxi_ufs_pre_pwr_change(hba, dev_max_params,
+ 					     dev_req_params);
