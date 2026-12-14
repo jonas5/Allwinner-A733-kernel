@@ -97,6 +97,12 @@ make -j$(nproc) Image
 
 ---
 
+## Credits & Third-Party Firmware
+
+- **EDK2 / UEFI Bootloader**: [by-ai-for-ai/edk2-a733](https://github.com/by-ai-for-ai/edk2-a733) (based on [TianoCore EDK2](https://github.com/tianocore/edk2)), licensed under ****. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for the full copyright notice and license text.
+
+---
+
 ## Where to Buy Allwinner A733 Hardware
 
 *As an Amazon Associate and AliExpress affiliate, I earn from qualifying purchases. Links below help support continued open-source Allwinner A733 Linux development at no extra cost to you.*
