@@ -97,9 +97,13 @@ make -j$(nproc) Image
 
 ---
 
-## Credits & Third-Party Firmware
+## Credits & Third-Party Software
 
-- **EDK2 / UEFI Bootloader**: [by-ai-for-ai/edk2-a733](https://github.com/by-ai-for-ai/edk2-a733) (based on [TianoCore EDK2](https://github.com/tianocore/edk2)), licensed under **`BSD-2-Clause-Patent`**. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for the full copyright notice and license text.
+- **Build Harness**: [orangepi-xunlong/orangepi-build](https://github.com/orangepi-xunlong/orangepi-build) (`GPL-2.0`), derived from Armbian.
+- **AIC8800D80 Driver**: [shenmintao/aic8800d80](https://github.com/shenmintao/aic8800d80) (`GPL-2.0`).
+- **EDK2 / UEFI Bootloader**: [by-ai-for-ai/edk2-a733](https://github.com/by-ai-for-ai/edk2-a733) (based on [TianoCore EDK2](https://github.com/tianocore/edk2)), licensed under **`BSD-2-Clause-Patent`**.
+
+See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for full copyright notices and license details.
 
 ---
 

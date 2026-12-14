@@ -1,6 +1,18 @@
 # Third-Party Licenses & Credits
 
-## EDK2 UEFI Firmware (`edk2-a733`)
+## 1. Build Harness (`orangepi-build`)
+
+- **Project**: [orangepi-xunlong/orangepi-build](https://github.com/orangepi-xunlong/orangepi-build) (derived from [Armbian Build](https://github.com/armbian/build))
+- **License**: `GPL-2.0` (GNU General Public License v2.0)
+- **Usage**: Kernel, U-Boot, and rootfs build harness used in CI workflows.
+
+## 2. AIC8800D80 Wi-Fi 6 / Bluetooth Driver (`aic8800d80`)
+
+- **Project**: [shenmintao/aic8800d80](https://github.com/shenmintao/aic8800d80)
+- **License**: `GPL-2.0` (GNU General Public License v2.0)
+- **Usage**: Out-of-tree AIC8800D80 SDIO/USB Wi-Fi 6 and Bluetooth driver & firmware.
+
+## 3. EDK2 UEFI Firmware (`edk2-a733` & `tianocore/edk2`)
 
 - **Project**: [by-ai-for-ai/edk2-a733](https://github.com/by-ai-for-ai/edk2-a733)
 - **Upstream**: [TianoCore EDK2](https://github.com/tianocore/edk2)
