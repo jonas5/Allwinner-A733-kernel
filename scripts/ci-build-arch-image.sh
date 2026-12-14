@@ -249,7 +249,17 @@ if [ "$had_resolv_symlink" -eq 1 ] && [ -n "$resolv_target" ]; then
 elif [ -f "$MNT/etc/resolv.conf.ci_tmp" ]; then
   sudo mv -f "$MNT/etc/resolv.conf.ci_tmp" "$MNT/etc/resolv.conf"
 fi
-sudo umount "$MNT/sys" "$MNT/proc" "$MNT/dev"
+# Terminate any lingering chroot processes (e.g. gpg-agent/dirmngr from pacman-key)
+for pid_root in /proc/[0-9]*/root; do
+  target=$(sudo readlink -f "$pid_root" 2>/dev/null || true)
+  if [ "$target" = "$MNT" ]; then
+    pid=${pid_root#/proc/}
+    pid=${pid%/root}
+    sudo kill -9 "$pid" 2>/dev/null || true
+  fi
+done
+sleep 1
+sudo umount -R "$MNT/sys" "$MNT/proc" "$MNT/dev" 2>/dev/null || sudo umount -lf "$MNT/sys" "$MNT/proc" "$MNT/dev" || true
 
 # Hardening, UART console & per-board bootsplash
 ci_install_common_hardening "$MNT"
