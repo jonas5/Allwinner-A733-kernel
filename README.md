@@ -99,7 +99,7 @@ make -j$(nproc) Image
 
 ## Credits & Third-Party Firmware
 
-- **EDK2 / UEFI Bootloader**: [by-ai-for-ai/edk2-a733](https://github.com/by-ai-for-ai/edk2-a733) (based on [TianoCore EDK2](https://github.com/tianocore/edk2)), licensed under ****. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for the full copyright notice and license text.
+- **EDK2 / UEFI Bootloader**: [by-ai-for-ai/edk2-a733](https://github.com/by-ai-for-ai/edk2-a733) (based on [TianoCore EDK2](https://github.com/tianocore/edk2)), licensed under **`BSD-2-Clause-Patent`**. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for the full copyright notice and license text.
 
 ---
 
