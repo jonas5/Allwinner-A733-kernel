@@ -183,27 +183,40 @@ sudo mount "${LOOP_DEV}p1" "$MNT_ESP"
 sudo mount "${LOOP_DEV}p2" "$MNT_ROOT"
 
 ROOT_UUID=$(sudo blkid -s UUID -o value "${LOOP_DEV}p2")
+ROOT_PARTUUID=$(sudo blkid -s PARTUUID -o value "${LOOP_DEV}p2")
 VMLINUX_FILE=$(cd "${MNT_ROOT}/boot" && ls -1 vmlinux-* | head -n1)
-INITRD_FILE=$(cd "${MNT_ROOT}/boot" && ls -1 initrd.img-* | head -n1)
+INITRD_FILE=$(cd "${MNT_ROOT}/boot" && ls -1 initrd.img-* 2>/dev/null | head -n1 || true)
 APPEND_LINE=$(grep -m1 "^[[:space:]]*append " "${MNT_ROOT}/boot/extlinux/extlinux.conf" | sed -E "s/^[[:space:]]*append //")
+if [ -n "$ROOT_PARTUUID" ]; then
+  APPEND_LINE=$(echo "$APPEND_LINE" | sed -E "s|root=PARTUUID=[^[:space:]]+|root=PARTUUID=${ROOT_PARTUUID}|g; s|root=/dev/mmcblk0p1|root=PARTUUID=${ROOT_PARTUUID}|g")
+fi
 KVER_TITLE=$(echo "$VMLINUX_FILE" | sed "s/^vmlinux-//")
+
+# Ensure fstab points root to p2 when moving from 1-partition U-Boot to 2-partition EDK2
+if [ -f "${MNT_ROOT}/etc/fstab" ]; then
+  sudo sed -i -E "s|^/dev/mmcblk0p1([[:space:]]+/[[:space:]])|/dev/mmcblk0p2\1|" "${MNT_ROOT}/etc/fstab"
+fi
 
 sudo mkdir -p "${MNT_ESP}/EFI/BOOT"
 sudo cp -f "${WORKDIR}/BOOTAA64.EFI" "${MNT_ESP}/EFI/BOOT/BOOTAA64.EFI"
 sudo cp -f "${MNT_ROOT}/boot/${VMLINUX_FILE}" "${MNT_ESP}/${VMLINUX_FILE}"
-sudo cp -f "${MNT_ROOT}/boot/${INITRD_FILE}" "${MNT_ESP}/${INITRD_FILE}"
+if [ -n "$INITRD_FILE" ] && [ -f "${MNT_ROOT}/boot/${INITRD_FILE}" ]; then
+  sudo cp -f "${MNT_ROOT}/boot/${INITRD_FILE}" "${MNT_ESP}/${INITRD_FILE}"
+fi
 sudo cp -f "${MNT_ROOT}/boot/board.dtb" "${MNT_ESP}/board.dtb"
 
-sudo tee "${MNT_ESP}/EFI/BOOT/grub.cfg" >/dev/null << GRUBEOF
-set timeout=3
-set default=0
-
-menuentry "${BOARD_NAME} - Linux ${KVER_TITLE} (EDK2 UEFI)" {
-    linux /${VMLINUX_FILE} ${APPEND_LINE} video=efifb:off deferred_probe_timeout=5 noresume
-    initrd /${INITRD_FILE}
-    devicetree /board.dtb
-}
-GRUBEOF
+{
+  echo "set timeout=3"
+  echo "set default=0"
+  echo ""
+  echo "menuentry \"${BOARD_NAME} - Linux ${KVER_TITLE} (EDK2 UEFI)\" {"
+  echo "    linux /${VMLINUX_FILE} ${APPEND_LINE} video=efifb:off deferred_probe_timeout=5 noresume"
+  if [ -n "$INITRD_FILE" ] && [ -f "${MNT_ROOT}/boot/${INITRD_FILE}" ]; then
+    echo "    initrd /${INITRD_FILE}"
+  fi
+  echo "    devicetree /board.dtb"
+  echo "}"
+} | sudo tee "${MNT_ESP}/EFI/BOOT/grub.cfg" >/dev/null
 
 sync
 sudo umount "$MNT_ESP"
