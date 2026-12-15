@@ -256,6 +256,23 @@ ci_build_and_install_modules() {
     rm -rf "$rf_tmp"
   fi
 
+  # 5. vipcore.ko (Allwinner A733 / VIP9000 NPU) & block etnaviv from claiming 3600000.npu
+  if [ -d "drivers/extra/npu-vipcore/vipcore" ] && [ -f "drivers/extra/npu-vipcore/vipcore/Kbuild" ]; then
+    local npu_tmp="${work_tmp}/vipcore_build_${board_dir}"
+    rm -rf "$npu_tmp"
+    cp -rf drivers/extra/npu-vipcore/vipcore "$npu_tmp"
+    make -C "$kdir_src" M="$npu_tmp" ARCH=arm64 CROSS_COMPILE="$cross_prefix" modules -j"$(nproc)"
+    [ -n "$strip_bin" ] && "$strip_bin" --strip-debug "$npu_tmp/vipcore.ko" || true
+    sudo mkdir -p "$mnt/lib/modules/${kver_dir}/kernel/drivers/npu" "$mnt/etc/modprobe.d"
+    sudo install -p -m 644 "$npu_tmp/vipcore.ko" "$mnt/lib/modules/${kver_dir}/kernel/drivers/npu/vipcore.ko"
+    sudo tee "$mnt/etc/modprobe.d/blacklist-etnaviv.conf" >/dev/null << 'ETNAVIV_EOF'
+install etnaviv /bin/true
+blacklist etnaviv
+ETNAVIV_EOF
+    ci_add_module_autoload "$mnt" "vipcore"
+    rm -rf "$npu_tmp"
+  fi
+
   sudo depmod -b "$mnt" "$kver_dir"
 }
 
