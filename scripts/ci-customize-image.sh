@@ -400,7 +400,7 @@ fi
 
 # 5h. Replace Orange Pi XFCE/LightDM wallpapers & panel icon with generic XFCE defaults
 if [ "${FLAVOUR:-}" = "desktop-xfce" ]; then
-  ci_install_plymouth_xfce_wallpaper "$MNT" "$BOARD" "$BOARD_USER"
+  ci_install_plymouth_xfce_wallpaper "$MNT" "$BOARD_DIR" "$BOARD_USER"
 fi
 DEFAULT_BG="/usr/share/backgrounds/a733/plymouth-splash.png"
 [ -f "$MNT$DEFAULT_BG" ] || DEFAULT_BG="/usr/share/backgrounds/xfce/xfce-blue.jpg"
