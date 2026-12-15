@@ -198,7 +198,7 @@ ci_build_and_install_modules() {
     if [ -f "drivers/extra/aic8800/patches/0001-aic_btusb-free-dropped-skbs-and-stop-the-reader-spinning.patch" ]; then
       local patch_abs
       patch_abs="$(pwd)/drivers/extra/aic8800/patches/0001-aic_btusb-free-dropped-skbs-and-stop-the-reader-spinning.patch"
-      (cd "$aic_tmp" && patch --batch -p5 < "$patch_abs" 2>/dev/null || true)
+      (cd "$aic_tmp" && patch --batch -p6 < "$patch_abs" 2>/dev/null || true)
     fi
     make -C "$kdir_src" M="$aic_tmp" ARCH=arm64 CROSS_COMPILE="$cross_prefix" \
       CONFIG_AIC_LOADFW_SUPPORT=m CONFIG_AIC8800_WLAN_SUPPORT=m \
