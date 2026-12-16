@@ -1780,6 +1780,702 @@ ui_advanced_menu() {
     done
 }
 
+# ------------------------------------------------------------------------------
+# Hardware Device Tree Toggle (fdtget / fdtput on /boot/board.dtb)
+# ------------------------------------------------------------------------------
+show_msgbox() {
+    local title="$1"
+    local msg="$2"
+    if [ "$UI_TOOL" = "text" ]; then
+        echo "[$title] $msg"
+    else
+        $UI_TOOL --title "$title" --msgbox "$msg" 10 66
+    fi
+}
+
+update_self_a733_config() {
+    local branch="main"
+    case "$(uname -r)" in
+        7.*) branch="linux-7.4-wip" ;;
+    esac
+    local url="https://raw.githubusercontent.com/jonas5/Allwinner-A733-kernel/${branch}/overlay/usr/local/bin/a733-config"
+    local tmp_file
+    tmp_file=$(mktemp /tmp/a733-config.XXXXXX)
+    log_info "Downloading latest a733-config from ${branch}..."
+    if ! curl -fsSL --connect-timeout 5 --max-time 20 "$url" -o "$tmp_file"; then
+        rm -f "$tmp_file"
+        show_msgbox "Update Failed" "Could not download a733-config from:\n$url"
+        return 1
+    fi
+    if ! head -n 1 "$tmp_file" | grep -q "^#!/bin/bash" || ! bash -n "$tmp_file" 2>/dev/null; then
+        rm -f "$tmp_file"
+        show_msgbox "Update Failed" "Downloaded file failed syntax validation."
+        return 1
+    fi
+    install -m 0755 "$tmp_file" /usr/local/bin/a733-config
+    rm -f "$tmp_file"
+    if [ "$NON_INTERACTIVE" -eq 1 ]; then
+        log_info "Updated /usr/local/bin/a733-config from branch ${branch}."
+        return 0
+    fi
+    show_msgbox "Update Complete" "Updated a733-config from branch .\n\nReloading menu..."
+    exec /usr/local/bin/a733-config
+}
+
+detect_board_dtb() {
+    if [ -f /boot/board.dtb ]; then
+        echo "/boot/board.dtb"
+    elif [ -f /boot/dtb/allwinner/board.dtb ]; then
+        echo "/boot/dtb/allwinner/board.dtb"
+    else
+        echo ""
+    fi
+}
+
+ensure_fdt_tools() {
+    if command -v fdtget >/dev/null 2>&1 && command -v fdtput >/dev/null 2>&1; then
+        return 0
+    fi
+    log_info "Installing device-tree-compiler (fdtget/fdtput)..."
+    if command -v apt-get >/dev/null 2>&1; then
+        DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq device-tree-compiler
+    elif command -v pacman >/dev/null 2>&1; then
+        pacman -Sy --noconfirm dtc
+    else
+        log_error "fdtget/fdtput not found and no supported package manager available."
+        return 1
+    fi
+}
+
+ensure_board_dtb_backup() {
+    local dtb="$1"
+    if [ -n "$dtb" ] && [ -f "$dtb" ] && [ ! -f "${dtb}.orig" ]; then
+        cp -f "$dtb" "${dtb}.orig"
+        log_info "Saved original DTB backup: ${dtb}.orig"
+    fi
+}
+
+list_hw_nodes_for_category() {
+    local dtb="$1"
+    local cat="$2"
+    local nodes
+    nodes=$(fdtget -l "$dtb" /soc@3000000 2>/dev/null || true)
+    local n
+    for n in $nodes; do
+        case "$cat" in
+            uart)
+                case "$n" in
+                    serial@2500000) continue ;; # Keep primary debug UART0 protected
+                    serial@*) echo "$n" ;;
+                esac
+                ;;
+            i2c)
+                case "$n" in i2c@*) echo "$n" ;; esac
+                ;;
+            spi)
+                case "$n" in spi@*) echo "$n" ;; esac
+                ;;
+            pwm)
+                case "$n" in pwm@*|pwm0@*|pwm1@*|s_pwm0@*) echo "$n" ;; esac
+                ;;
+            all)
+                case "$n" in
+                    serial@2500000) continue ;;
+                    serial@*|i2c@*|spi@*|pwm@*|pwm0@*|pwm1@*|s_pwm0@*) echo "$n" ;;
+                esac
+                ;;
+        esac
+    done
+}
+
+get_hw_node_status() {
+    local dtb="$1"
+    local node="$2"
+    local st
+    st=$(fdtget "$dtb" "/soc@3000000/${node}" status 2>/dev/null || echo "okay")
+    [ -z "$st" ] && st="okay"
+    echo "$st"
+}
+
+sync_efi_board_dtb() {
+    local dtb="$1"
+    [ -f "$dtb" ] || return 0
+    if [ -f /boot/efi/board.dtb ]; then
+        cp -f "$dtb" /boot/efi/board.dtb
+        sync
+        return 0
+    fi
+    [ -d /sys/firmware/efi ] || return 0
+    local root_src esp_dev mnt
+    root_src=$(findmnt -n -o SOURCE / 2>/dev/null || true)
+    if [[ "$root_src" =~ ^(/dev/mmcblk[0-9]+|/dev/nvme[0-9]+n[0-9]+)p[0-9]+$ ]]; then
+        esp_dev="${BASH_REMATCH[1]}p1"
+    elif [[ "$root_src" =~ ^(/dev/sd[a-z]+)[0-9]+$ ]]; then
+        esp_dev="${BASH_REMATCH[1]}1"
+    else
+        esp_dev=$(blkid -t TYPE=vfat -o device 2>/dev/null | head -n1 || true)
+    fi
+    [ -b "$esp_dev" ] || return 0
+    mnt=$(mktemp -d /tmp/a733-esp.XXXXXX)
+    if mount "$esp_dev" "$mnt" 2>/dev/null; then
+        if [ -f "$mnt/board.dtb" ] || [ -f "$mnt/EFI/BOOT/grub.cfg" ]; then
+            cp -f "$dtb" "$mnt/board.dtb"
+            sync
+        fi
+        umount "$mnt" 2>/dev/null || true
+    fi
+    rmdir "$mnt" 2>/dev/null || true
+}
+
+set_hw_node_status() {
+    local node="$1"
+    local new_status="$2"
+    local dtb
+    dtb=$(detect_board_dtb)
+    [ -n "$dtb" ] || { log_error "No /boot/board.dtb found."; return 1; }
+    ensure_fdt_tools || return 1
+    ensure_board_dtb_backup "$dtb"
+    fdtput -t s "$dtb" "/soc@3000000/${node}" status "$new_status"
+    sync_efi_board_dtb "$dtb"
+}
+
+hw_list_cli() {
+    local dtb
+    dtb=$(detect_board_dtb)
+    [ -n "$dtb" ] || { log_error "No /boot/board.dtb found."; return 1; }
+    ensure_fdt_tools || return 1
+    echo "DTB: $dtb"
+    local n st
+    for n in $(list_hw_nodes_for_category "$dtb" "all"); do
+        st=$(get_hw_node_status "$dtb" "$n")
+        printf "  %-22s %s\n" "$n" "$st"
+    done
+}
+
+hw_reset_dtb() {
+    local dtb
+    dtb=$(detect_board_dtb)
+    [ -n "$dtb" ] || { log_error "No /boot/board.dtb found."; return 1; }
+    if [ ! -f "${dtb}.orig" ]; then
+        log_info "No ${dtb}.orig backup exists (DTB is already at default)."
+        return 0
+    fi
+    cp -f "${dtb}.orig" "$dtb"
+    sync_efi_board_dtb "$dtb"
+    log_info "Restored ${dtb} from ${dtb}.orig. Reboot to take effect."
+}
+
+ui_hw_category_checklist() {
+    local dtb="$1"
+    local cat="$2"
+    local title="$3"
+    local nodes
+    nodes=$(list_hw_nodes_for_category "$dtb" "$cat")
+    if [ -z "$nodes" ]; then
+        show_msgbox "$title" "No ${cat} nodes found in ${dtb}."
+        return 0
+    fi
+
+    if [ "$UI_TOOL" = "text" ]; then
+        echo "=== $title ($dtb) ==="
+        local n st
+        for n in $nodes; do
+            st=$(get_hw_node_status "$dtb" "$n")
+            echo "  $n : $st"
+        done
+        read -r -p "Enter node name to toggle (or Enter to go back): " tnode
+        [ -z "$tnode" ] && return 0
+        st=$(get_hw_node_status "$dtb" "$tnode")
+        if [ "$st" = "okay" ]; then
+            set_hw_node_status "$tnode" "disabled"
+            echo "Set $tnode -> disabled (reboot to apply)"
+        else
+            set_hw_node_status "$tnode" "okay"
+            echo "Set $tnode -> okay (reboot to apply)"
+        fi
+        return 0
+    fi
+
+    local args=() n st state_flag
+    for n in $nodes; do
+        st=$(get_hw_node_status "$dtb" "$n")
+        if [ "$st" = "okay" ]; then
+            state_flag="ON"
+        else
+            state_flag="OFF"
+        fi
+        args+=("$n" "DT node /soc@3000000/$n" "$state_flag")
+    done
+
+    local selected
+    selected=$($UI_TOOL --title "$title"         --checklist "Select devices to ENABLE (Space to toggle, Enter to save):"         "$WT_HEIGHT" "$WT_WIDTH" "$WT_MENU_HEIGHT"         "${args[@]}"         3>&1 1>&2 2>&3) || return 0
+
+    local changed=0 want_status cur_status
+    for n in $nodes; do
+        if echo " $selected " | grep -q " "${n}" \| ${n} "; then
+            want_status="okay"
+        else
+            want_status="disabled"
+        fi
+        cur_status=$(get_hw_node_status "$dtb" "$n")
+        if [ "$cur_status" != "$want_status" ]; then
+            set_hw_node_status "$n" "$want_status"
+            changed=1
+        fi
+    done
+
+    if [ "$changed" -eq 1 ]; then
+        if [ "$UI_TOOL" = "text" ]; then
+            echo "[WARNING] Updated ${dtb}. A reboot is required for hardware changes to take effect."
+            read -r -p "Reboot now? [y/N]: " rb
+            case "$rb" in y|Y) reboot ;; esac
+        else
+            if $UI_TOOL --title "Reboot Required" --yesno "Updated ${dtb}.\n\nWARNING: Hardware Device Tree changes will NOT take effect until you reboot.\n\nReboot now?" 11 66; then
+                reboot
+            fi
+        fi
+    fi
+}
+
+ui_hardware_menu() {
+    local dtb
+    dtb=$(detect_board_dtb)
+    if [ -z "$dtb" ]; then
+        show_msgbox "Hardware" "Could not find /boot/board.dtb."
+        return 1
+    fi
+    if ! ensure_fdt_tools; then
+        show_msgbox "Hardware" "Failed to install device-tree-compiler (fdtget/fdtput)."
+        return 1
+    fi
+
+    while true; do
+        calc_dimensions
+        local choice
+        if [ "$UI_TOOL" = "text" ]; then
+            echo "=== Hardware Devices ($dtb) ==="
+            echo "  1) UART Serial Ports (ttyS1..ttyS5)"
+            echo "  2) I2C Buses"
+            echo "  3) SPI Buses"
+            echo "  4) PWM Controllers & Channels"
+            echo "  5) Reset all to board defaults"
+            echo "  0) Back"
+            read -r -p "Select [0-5]: " choice
+        else
+            choice=$($UI_TOOL --title "Hardware (Device Tree)"                 --menu "Toggle on-board peripherals in ${dtb} (reboot required):"                 "$WT_HEIGHT" "$WT_WIDTH" "$WT_MENU_HEIGHT"                 "1" "UART Serial Ports (ttyS0 protected)"                 "2" "I2C Buses"                 "3" "SPI Buses"                 "4" "PWM Controllers & Channels"                 "5" "Reset all to board defaults"                 "0" "Back"                 3>&1 1>&2 2>&3) || break
+        fi
+
+        case "$choice" in
+            1) ui_hw_category_checklist "$dtb" "uart" "Hardware: UART Serial Ports" ;;
+            2) ui_hw_category_checklist "$dtb" "i2c" "Hardware: I2C Buses" ;;
+            3) ui_hw_category_checklist "$dtb" "spi" "Hardware: SPI Buses" ;;
+            4) ui_hw_category_checklist "$dtb" "pwm" "Hardware: PWM Controllers & Channels" ;;
+            5) hw_reset_dtb && show_msgbox "Hardware Reset" "Restored ${dtb} from backup. Reboot to apply." ;;
+            0) break ;;
+            *) break ;;
+        esac
+    done
+}
+
+ui_install_sd_to_nvme() {
+    [ -b /dev/nvme0n1 ] || {
+        show_msgbox "Install to NVMe" "No NVMe drive (/dev/nvme0n1) detected."
+        return 1
+    }
+    local root_src
+    root_src=$(findmnt -n -o SOURCE / 2>/dev/null || true)
+    case "$root_src" in
+        /dev/nvme*)
+            show_msgbox "Install to NVMe" "Already booted from NVMe (${root_src})."
+            return 0
+            ;;
+    esac
+    if [ "$UI_TOOL" = "text" ]; then
+        read -r -p "ERASE /dev/nvme0n1 and flash SPI-NOR for EDK2 NVMe boot? [y/N]: " ans
+        [[ "$ans" =~ ^[Yy]$ ]] || return 0
+    else
+        $UI_TOOL --title "Install SD to NVMe (EDK2)" --yesno             "This will ERASE all data on /dev/nvme0n1, copy this SD card OS to NVMe, and update SPI-NOR (/dev/mtd0) for standalone EDK2 NVMe boot.\n\nContinue?"             12 72 || return 0
+    fi
+    local nvme_script="/usr/local/sbin/a733-sd-to-nvme"
+    if [ ! -x "$nvme_script" ]; then
+        mkdir -p /usr/local/sbin /usr/share/a733
+        curl -fsSL "https://raw.githubusercontent.com/jonas5/Allwinner-A733-kernel/linux-7.4-wip/scripts/a733-sd-to-nvme.sh" -o "$nvme_script"
+        chmod 0755 "$nvme_script"
+    fi
+    if [ ! -f /usr/share/a733/boot0_spinor.fex ]; then
+        mkdir -p /usr/share/a733
+        curl -fsSL "https://raw.githubusercontent.com/jonas5/Allwinner-A733-kernel/linux-7.4-wip/boards/orangepi-4-pro/bootloader/boot0_spinor.fex" -o /usr/share/a733/boot0_spinor.fex || true
+    fi
+    "$nvme_script" --yes
+    echo ""
+    read -r -p "Press Enter to return to a733-config..." _
+}
+
+
+# ------------------------------------------------------------------------------
+# Kernel Upgrade (GitHub Releases — select kernel for current board/distro/flavour)
+# ------------------------------------------------------------------------------
+detect_release_tag_parts() {
+    local model board_tag arch_board release="" flavour=""
+    model=$(detect_board_model)
+    case "$model" in
+        *OrangePi*4*Pro*|*"Orange Pi 4 Pro"*|*orangepi-4-pro*)
+            board_tag="orangepi-4-pro"; arch_board="orangepi-4-pro" ;;
+        *A7A*|*a7a*)
+            board_tag="radxa-cubie-a7a"; arch_board="radxa-a7a" ;;
+        *A7S*|*a7s*)
+            board_tag="radxa-cubie-a7s"; arch_board="radxa-a7s" ;;
+        *BPI-M8*|*Banana*M8*|*bananapi-m8*)
+            board_tag="bananapi-m8"; arch_board="bananapi-m8" ;;
+        *)
+            board_tag="orangepi-4-pro"; arch_board="orangepi-4-pro" ;;
+    esac
+
+    local pretty="" os_id="" codename=""
+    if [ -r /etc/os-release ]; then
+        pretty=$(grep -E '^PRETTY_NAME=' /etc/os-release | cut -d= -f2- | tr -d '"')
+        os_id=$(grep -E '^ID=' /etc/os-release | cut -d= -f2- | tr -d '"')
+        codename=$(grep -E '^VERSION_CODENAME=' /etc/os-release | cut -d= -f2- | tr -d '"')
+    fi
+
+    if [ "$os_id" = "arch" ] || [ "$os_id" = "archarm" ]; then
+        release="archlinux"
+    else
+        # Check PRETTY_NAME / /etc/issue for "(<release> <flavour>)"
+        local paren=""
+        paren=$(printf '%s\n' "$pretty" | sed -n 's/.*(\([^)]*\)).*/\1/p')
+        if [ -z "$paren" ] && [ -r /etc/issue ]; then
+            paren=$(head -n 1 /etc/issue | sed -n 's/.*(\([^)]*\)).*/\1/p')
+        fi
+        if [ -n "$paren" ]; then
+            for tok in $paren; do
+                case "$tok" in
+                    noble|trixie|bookworm) release="$tok" ;;
+                    minimal|server|desktop-xfce) flavour="$tok" ;;
+                esac
+            done
+        fi
+        [ -z "$release" ] && release="${codename:-trixie}"
+    fi
+
+    if [ -z "$flavour" ]; then
+        if command -v startxfce4 >/dev/null 2>&1 || dpkg -s xfce4-session >/dev/null 2>&1; then
+            flavour="desktop-xfce"
+        else
+            flavour="minimal"
+        fi
+    fi
+
+    echo "${board_tag}|${arch_board}|${release}|${flavour}"
+}
+
+build_release_tag() {
+    local board_tag="$1" arch_board="$2" release="$3" flavour="$4"
+    if [ "$release" = "archlinux" ]; then
+        echo "${arch_board}-archlinux-${flavour}"
+    else
+        echo "${board_tag}-${release}-${flavour}"
+    fi
+}
+
+fetch_github_release_kernels() {
+    local tag="$1"
+    local json_file="$2"
+    local api_url="https://api.github.com/repos/jonas5/Allwinner-A733-kernel/releases/tags/${tag}"
+    curl -fsSL --connect-timeout 8 --max-time 25 \
+        -H "Accept: application/vnd.github+json" \
+        "$api_url" -o "$json_file" 2>/dev/null || return 1
+
+    python3 - "$json_file" << 'PY_PARSE'
+import json, re, sys
+from collections import defaultdict
+
+with open(sys.argv[1]) as f:
+    data = json.load(f)
+
+groups = defaultdict(dict)
+dates = {}
+
+for a in data.get("assets", []):
+    name = a.get("name", "")
+    url = a.get("browser_download_url", "")
+    upd = (a.get("updated_at") or "")[:10]
+    m_img = re.match(r'^linux-image-next-sun60iw2_linux([0-9]+\.[0-9]+(?:\.[0-9]+)?)_.*\.deb$', name)
+    m_hdr = re.match(r'^linux-headers-next-sun60iw2_linux([0-9]+\.[0-9]+(?:\.[0-9]+)?)_.*\.deb$', name)
+    m_mod = re.match(r'^.+_linux([0-9]+\.[0-9]+(?:\.[0-9]+)?)-modules\.tar\.xz$', name)
+    if m_img:
+        v = m_img.group(1)
+        groups[v]["image"] = url
+        dates[v] = max(dates.get(v, ""), upd)
+    elif m_hdr:
+        v = m_hdr.group(1)
+        groups[v]["headers"] = url
+        dates[v] = max(dates.get(v, ""), upd)
+    elif m_mod:
+        v = m_mod.group(1)
+        groups[v]["modules"] = url
+        dates[v] = max(dates.get(v, ""), upd)
+
+def ver_key(v):
+    return tuple(int(x) for x in v.split("."))
+
+for v in sorted(groups.keys(), key=ver_key, reverse=True):
+    g = groups[v]
+    if not g.get("image") and not g.get("modules"):
+        continue
+    parts = [k for k in ("image", "headers", "modules") if k in g]
+    print(f"{v}|{dates.get(v, '')}|{'+'.join(parts)}|{g.get('image','')}|{g.get('headers','')}|{g.get('modules','')}")
+PY_PARSE
+}
+
+update_bootloaders_for_kernel() {
+    local kver="$1"
+    local vmlinux="/boot/vmlinux-${kver}"
+    local initrd="/boot/initrd.img-${kver}"
+
+    if [ ! -f "$vmlinux" ]; then
+        log_warn "Missing ${vmlinux}; skipping bootloader update."
+        return 1
+    fi
+
+    if [ ! -f "$initrd" ] && command -v update-initramfs >/dev/null 2>&1; then
+        log_info "Generating ${initrd}..."
+        update-initramfs -c -k "$kver" >/dev/null 2>&1 || update-initramfs -u -k "$kver" >/dev/null 2>&1 || true
+    fi
+
+    # 1. Update U-Boot extlinux.conf
+    if [ -f /boot/extlinux/extlinux.conf ]; then
+        cp -f /boot/extlinux/extlinux.conf /boot/extlinux/extlinux.conf.bak
+        sed -i -E "s|^([[:space:]]*linux[[:space:]]+).*|\\1${vmlinux}|" /boot/extlinux/extlinux.conf
+        if [ -f "$initrd" ]; then
+            sed -i -E "s|^([[:space:]]*initrd[[:space:]]+).*|\\1${initrd}|" /boot/extlinux/extlinux.conf
+        fi
+        log_info "Updated /boot/extlinux/extlinux.conf -> ${kver}"
+    fi
+
+    # 2. Update EDK2 EFI System Partition (if present on /boot/efi or p1)
+    local esp_dir="" did_mount=0 tmp_esp=""
+    if [ -f /boot/efi/EFI/BOOT/grub.cfg ]; then
+        esp_dir="/boot/efi"
+    else
+        for dev in /dev/nvme0n1p1 /dev/mmcblk0p1 /dev/mmcblk1p1; do
+            [ -b "$dev" ] || continue
+            tmp_esp=$(mktemp -d /tmp/a733-esp.XXXXXX)
+            if mount "$dev" "$tmp_esp" 2>/dev/null; then
+                if [ -f "${tmp_esp}/EFI/BOOT/grub.cfg" ]; then
+                    esp_dir="$tmp_esp"
+                    did_mount=1
+                    break
+                fi
+                umount "$tmp_esp" 2>/dev/null || true
+            fi
+            rmdir "$tmp_esp" 2>/dev/null || true
+            tmp_esp=""
+        done
+    fi
+
+    if [ -n "$esp_dir" ] && [ -f "${esp_dir}/EFI/BOOT/grub.cfg" ]; then
+        cp -f "$vmlinux" "${esp_dir}/vmlinux-${kver}"
+        [ -f "$initrd" ] && cp -f "$initrd" "${esp_dir}/initrd.img-${kver}"
+        local grub_cfg="${esp_dir}/EFI/BOOT/grub.cfg"
+        cp -f "$grub_cfg" "${grub_cfg}.bak"
+        sed -i -E "s|^([[:space:]]*linux[[:space:]]+)/vmlinux-[^[:space:]]+|\\1/vmlinux-${kver}|" "$grub_cfg"
+        if [ -f "$initrd" ]; then
+            sed -i -E "s|^([[:space:]]*initrd[[:space:]]+)/initrd\\.img-[^[:space:]]+|\\1/initrd.img-${kver}|" "$grub_cfg"
+        fi
+        log_info "Updated EDK2 ${grub_cfg} -> ${kver}"
+        sync || true
+        if [ "$did_mount" -eq 1 ]; then
+            umount "$esp_dir" 2>/dev/null || true
+            rmdir "$esp_dir" 2>/dev/null || true
+        fi
+    fi
+    sync || true
+    return 0
+}
+
+install_kernel_release_entry() {
+    local ver="$1" img_url="$2" hdr_url="$3" mod_url="$4"
+    local work_dir
+    work_dir=$(mktemp -d /tmp/a733-kupgrade.XXXXXX)
+
+    if ! command -v dpkg >/dev/null 2>&1; then
+        rm -rf "$work_dir"
+        show_msgbox "Unsupported Distro" "Automatic .deb kernel upgrade requires Debian/Ubuntu (dpkg).\nFor Arch Linux ARM, use pacman or extract the *-modules.tar.xz manually."
+        return 1
+    fi
+
+    local debs=()
+    if [ -n "$img_url" ]; then
+        log_info "Downloading linux-image (${ver})..."
+        if ! curl -fL --progress-bar "$img_url" -o "${work_dir}/linux-image.deb"; then
+            rm -rf "$work_dir"
+            show_msgbox "Download Failed" "Failed to download kernel image:\n${img_url}"
+            return 1
+        fi
+        debs+=("${work_dir}/linux-image.deb")
+    fi
+
+    if [ -n "$hdr_url" ]; then
+        log_info "Downloading linux-headers (${ver})..."
+        if curl -fL --progress-bar "$hdr_url" -o "${work_dir}/linux-headers.deb"; then
+            debs+=("${work_dir}/linux-headers.deb")
+        else
+            log_warn "Headers download failed; continuing without headers."
+        fi
+    fi
+
+    if [ -n "$mod_url" ]; then
+        log_info "Downloading out-of-tree modules (${ver})..."
+        if ! curl -fL --progress-bar "$mod_url" -o "${work_dir}/modules.tar.xz"; then
+            log_warn "Modules tarball download failed; continuing with .deb modules only."
+            rm -f "${work_dir}/modules.tar.xz"
+        fi
+    fi
+
+    if [ "${#debs[@]}" -gt 0 ]; then
+        log_info "Installing kernel packages..."
+        if ! DEBIAN_FRONTEND=noninteractive dpkg -i "${debs[@]}"; then
+            rm -rf "$work_dir"
+            show_msgbox "Install Failed" "dpkg -i failed while installing kernel ${ver}."
+            return 1
+        fi
+    fi
+
+    local kver=""
+    if [ -f "${work_dir}/modules.tar.xz" ]; then
+        kver=$(tar -tf "${work_dir}/modules.tar.xz" 2>/dev/null | grep -E '^\./[^/]+/$' | head -n 1 | tr -d './')
+        log_info "Extracting modules (${kver:-unknown}) to /lib/modules/..."
+        tar -xJf "${work_dir}/modules.tar.xz" -C /lib/modules/
+    fi
+    if [ -z "$kver" ] && [ -f "${work_dir}/linux-image.deb" ]; then
+        kver=$(dpkg-deb -c "${work_dir}/linux-image.deb" 2>/dev/null | awk '/\/boot\/vmlinux-/{print $NF}' | head -n 1 | sed 's|.*/vmlinux-||')
+    fi
+
+    if [ -n "$kver" ]; then
+        depmod -a "$kver" || true
+        update_bootloaders_for_kernel "$kver" || true
+    fi
+
+    rm -rf "$work_dir"
+
+    if [ "$NON_INTERACTIVE" -eq 1 ]; then
+        log_info "Kernel ${ver} (${kver}) installed. Reboot to activate."
+        return 0
+    fi
+
+    if $UI_TOOL --title "Kernel Upgrade Complete" --yesno "Installed Linux ${ver} (${kver}).\n\nReboot now to boot the new kernel?" 10 64; then
+        sync || true
+        reboot
+    fi
+    return 0
+}
+
+ui_kernel_upgrade_menu() {
+    local parts board_tag arch_board release flavour
+    parts=$(detect_release_tag_parts)
+    IFS='|' read -r board_tag arch_board release flavour <<< "$parts"
+
+    while true; do
+        local tag
+        tag=$(build_release_tag "$board_tag" "$arch_board" "$release" "$flavour")
+        local json_file
+        json_file=$(mktemp /tmp/a733-rel.XXXXXX)
+        log_info "Fetching GitHub release '${tag}'..."
+        local entries=""
+        entries=$(fetch_github_release_kernels "$tag" "$json_file" || true)
+        rm -f "$json_file"
+
+        if [ -z "$entries" ]; then
+            if [ "$NON_INTERACTIVE" -eq 1 ]; then
+                log_error "No kernel release assets found for tag '${tag}'."
+                return 1
+            fi
+            if ! $UI_TOOL --title "No Release Found" --yesno "Could not find kernel assets for:\n  ${tag}\n\nChange Board / Distro / Flavour?" 11 66; then
+                return 1
+            fi
+        else
+            if [ "$NON_INTERACTIVE" -eq 1 ]; then
+                local chosen=""
+                if [ -n "$CLI_KERNEL" ]; then
+                    chosen=$(printf '%s\n' "$entries" | awk -F'|' -v k="$CLI_KERNEL" '$1 == k {print; exit}')
+                else
+                    chosen=$(printf '%s\n' "$entries" | head -n 1)
+                fi
+                if [ -z "$chosen" ]; then
+                    log_error "Requested kernel '${CLI_KERNEL}' not found in release '${tag}'."
+                    return 1
+                fi
+                IFS='|' read -r c_ver c_date c_parts c_img c_hdr c_mod <<< "$chosen"
+                install_kernel_release_entry "$c_ver" "$c_img" "$c_hdr" "$c_mod"
+                return $?
+            fi
+
+            local menu_items=()
+            local line ver dt pdesc img hdr mod
+            while IFS='|' read -r ver dt pdesc img hdr mod; do
+                [ -n "$ver" ] || continue
+                menu_items+=("$ver" "Linux ${ver}  (${pdesc}, ${dt})")
+            done <<< "$entries"
+            menu_items+=("CHANGE" "Change target (${board_tag} / ${release} / ${flavour})")
+            menu_items+=("0" "Back")
+
+            local pick
+            if [ "$UI_TOOL" = "text" ]; then
+                echo "Release tag: ${tag} (running: $(uname -r))"
+                printf '%s\n' "$entries" | awk -F'|' '{print "  " $1 "  (" $3 ", " $2 ")"}'
+                read -r -p "Enter kernel version (or 'CHANGE' / '0'): " pick
+            else
+                pick=$($UI_TOOL --title "Kernel Upgrade (GitHub Releases)" \
+                    --menu "Running: $(uname -r)\nRelease: ${tag}\n\nSelect a kernel version to install:" \
+                    "$WT_HEIGHT" "$WT_WIDTH" "$WT_MENU_HEIGHT" \
+                    "${menu_items[@]}" \
+                    3>&1 1>&2 2>&3) || return 0
+            fi
+
+            [ "$pick" = "0" ] && return 0
+            if [ "$pick" != "CHANGE" ]; then
+                local chosen
+                chosen=$(printf '%s\n' "$entries" | awk -F'|' -v k="$pick" '$1 == k {print; exit}')
+                if [ -n "$chosen" ]; then
+                    IFS='|' read -r c_ver c_date c_parts c_img c_hdr c_mod <<< "$chosen"
+                    if [ "$UI_TOOL" = "text" ] || $UI_TOOL --title "Confirm Kernel Upgrade" --yesno "Install Linux ${c_ver} (${c_parts}) from:\n  ${tag}\n\nProceed?" 11 66; then
+                        install_kernel_release_entry "$c_ver" "$c_img" "$c_hdr" "$c_mod"
+                    fi
+                fi
+                return 0
+            fi
+        fi
+
+        # Change target board / distro / flavour
+        if [ "$UI_TOOL" != "text" ]; then
+            board_tag=$($UI_TOOL --title "Select Board" --menu "Target board:" "$WT_HEIGHT" "$WT_WIDTH" "$WT_MENU_HEIGHT" \
+                "orangepi-4-pro" "Orange Pi 4 Pro" \
+                "radxa-cubie-a7a" "Radxa Cubie A7A" \
+                "radxa-cubie-a7s" "Radxa Cubie A7S" \
+                "bananapi-m8" "Banana Pi BPI-M8" \
+                3>&1 1>&2 2>&3) || return 0
+            case "$board_tag" in
+                radxa-cubie-a7a) arch_board="radxa-a7a" ;;
+                radxa-cubie-a7s) arch_board="radxa-a7s" ;;
+                *) arch_board="$board_tag" ;;
+            esac
+            release=$($UI_TOOL --title "Select Distro" --menu "Target distribution:" "$WT_HEIGHT" "$WT_WIDTH" "$WT_MENU_HEIGHT" \
+                "trixie" "Debian Trixie" \
+                "noble" "Ubuntu Noble" \
+                "bookworm" "Debian Bookworm" \
+                3>&1 1>&2 2>&3) || return 0
+            flavour=$($UI_TOOL --title "Select Flavour" --menu "Target flavour:" "$WT_HEIGHT" "$WT_WIDTH" "$WT_MENU_HEIGHT" \
+                "minimal" "Minimal" \
+                "server" "Server" \
+                "desktop-xfce" "Desktop XFCE" \
+                3>&1 1>&2 2>&3) || return 0
+        else
+            return 1
+        fi
+    done
+}
+
 ui_main_menu() {
     while :; do
         calc_dimensions
@@ -1803,6 +2499,10 @@ ui_main_menu() {
             echo "  3) Boot Kernel Verbosity (extlinux.conf loglevel)"
             echo "  4) System Diagnostics & Driver Status"
             echo "  5) Driver Modules & Backend (Advanced)"
+            echo "  6) Hardware (UART / I2C / SPI / PWM)"
+            echo "  7) Update a733-config (from GitHub)"
+            echo "  8) Install SD to NVMe (EDK2)"
+            echo "  9) Upgrade Kernel (GitHub Releases)"
             echo "  0) Exit"
             read -r -p "Select [0-5]: " choice
         else
@@ -1814,6 +2514,10 @@ ui_main_menu() {
                 "3" "Boot Kernel Verbosity     (loglevel=${cur_lvl})" \
                 "4" "System Diagnostics & Installed Driver Status" \
                 "5" "Driver Modules & Backend  (AIC8800 / PowerVR / Offline)" \
+                "6" "Hardware Devices          (UART / I2C / SPI / PWM)" \
+                "7" "Update a733-config        (Download latest from GitHub)" \
+                "8" "Install SD to NVMe        (Copy OS & Flash SPI-NOR)" \
+                "9" "Upgrade Kernel            (Select from GitHub Releases)" \
                 "0" "Exit a733-config" \
                 3>&1 1>&2 2>&3) || break
         fi
@@ -1824,6 +2528,10 @@ ui_main_menu() {
             3) ui_loglevel_menu ;;
             4) ui_diagnostics_screen ;;
             5) ui_advanced_menu ;;
+            6) ui_hardware_menu ;;
+            7) update_self_a733_config ;;
+            8) ui_install_sd_to_nvme ;;
+            9) ui_kernel_upgrade_menu ;;
             0) break ;;
             *) break ;;
         esac
@@ -1859,6 +2567,7 @@ Non-Interactive / Automation Options:
       --loglevel-status       Show current extlinux.conf kernel loglevel
   -a, --activate <module>     Module to build: 'all', 'aic8800', 'powervr', 'wifi_ap', 'kali_wifi_ap', 'libreelec'
       --recompile             Explicit flag to compile/recompile for specified or current kernel
+      --kernel-upgrade        Upgrade kernel from newest GitHub Release for current board/distro/flavour
   -k, --kernel <version>      Target kernel version (default: current \$(uname -r))
       --hwid <32-hex-sid>     SoC 128-bit eFuse SID override (32 hex characters)
   -b, --backend <url>         Backend API server URL (default: https://drivers.raccoon.ing)
@@ -1903,8 +2612,14 @@ CLI_PAYMENT_ID=""
 CLI_OUTPUT_DIR=""
 CLI_NO_INSTALL=0
 DO_CHECK_HEALTH=0
+DO_HW_LIST=0
+CLI_HW_ENABLE=""
+CLI_HW_DISABLE=""
+DO_HW_RESET=0
+DO_UPDATE=0
 DO_STATUS=0
 DO_RECOMPILE=0
+DO_KERNEL_UPGRADE=0
 CLI_GPU_DRIVER=""
 DO_GPU_STATUS=0
 CLI_LOGLEVEL=""
@@ -1932,6 +2647,10 @@ while [ $# -gt 0 ]; do
             ;;
         --recompile)
             DO_RECOMPILE=1
+            shift
+            ;;
+        --kernel-upgrade)
+            DO_KERNEL_UPGRADE=1
             shift
             ;;
         -k|--kernel)
@@ -2002,6 +2721,31 @@ while [ $# -gt 0 ]; do
             NON_INTERACTIVE=1
             shift
             ;;
+        --hw-list)
+            DO_HW_LIST=1
+            NON_INTERACTIVE=1
+            shift
+            ;;
+        --hw-enable)
+            CLI_HW_ENABLE="$2"
+            NON_INTERACTIVE=1
+            shift 2
+            ;;
+        --hw-disable)
+            CLI_HW_DISABLE="$2"
+            NON_INTERACTIVE=1
+            shift 2
+            ;;
+        --update)
+            DO_UPDATE=1
+            NON_INTERACTIVE=1
+            shift
+            ;;
+        --hw-reset)
+            DO_HW_RESET=1
+            NON_INTERACTIVE=1
+            shift
+            ;;
         --status)
             DO_STATUS=1
             NON_INTERACTIVE=1
@@ -2028,6 +2772,30 @@ if [ "$DO_CHECK_HEALTH" -eq 1 ]; then
     else
         exit 2
     fi
+fi
+
+# Handle --hw-list / --hw-enable / --hw-disable / --hw-reset
+if [ "$DO_HW_LIST" -eq 1 ]; then
+    hw_list_cli
+    exit $?
+fi
+if [ -n "$CLI_HW_ENABLE" ]; then
+    set_hw_node_status "$CLI_HW_ENABLE" "okay"
+    log_info "Enabled $CLI_HW_ENABLE in /boot/board.dtb. WARNING: Reboot required to take effect."
+    exit $?
+fi
+if [ -n "$CLI_HW_DISABLE" ]; then
+    set_hw_node_status "$CLI_HW_DISABLE" "disabled"
+    log_info "Disabled $CLI_HW_DISABLE in /boot/board.dtb. WARNING: Reboot required to take effect."
+    exit $?
+fi
+if [ "$DO_HW_RESET" -eq 1 ]; then
+    hw_reset_dtb
+    exit $?
+fi
+if [ "$DO_UPDATE" -eq 1 ]; then
+    update_self_a733_config
+    exit $?
 fi
 
 # Handle --gpu-status
@@ -2080,6 +2848,12 @@ if [ "$DO_STATUS" -eq 1 ]; then
     PAY_ID=$(detect_payment_id)
     get_diagnostics_report "$BE_URL" "$HW_SID" "$K_VER" "$PAY_ID"
     exit 0
+fi
+
+if [ "$DO_KERNEL_UPGRADE" -eq 1 ]; then
+    choose_ui_tool
+    ui_kernel_upgrade_menu
+    exit $?
 fi
 
 # Handle CLI module activation
