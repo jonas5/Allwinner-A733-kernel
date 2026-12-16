@@ -9,19 +9,23 @@ on:
       release:
         description: "Target Distribution"
         required: true
-        default: "noble"
+        default: "all"
         type: choice
         options:
+          - all
           - noble
           - trixie
           - bookworm
       flavour:
         description: "Flavour / Edition"
         required: true
-        default: "minimal"
+        default: "all"
         type: choice
         options:
+          - all
           - minimal
+          - server
+          - desktop-xfce
       tag_name:
         description: "Release tag (auto-generated if empty)"
         required: false
@@ -36,9 +40,35 @@ permissions:
   contents: write
 
 jobs:
-  build-orangepi-4-pro:
-    name: Build Orange Pi 4 Pro (${{ inputs.release || 'trixie' }} ${{ inputs.flavour || 'minimal' }})
+  prepare:
     runs-on: ubuntu-24.04
+    outputs:
+      releases: ${{ steps.set-matrix.outputs.releases }}
+      flavours: ${{ steps.set-matrix.outputs.flavours }}
+    steps:
+      - id: set-matrix
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.release || 'all' }}" = "all" ]; then
+            echo 'releases=["noble","trixie","bookworm"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'releases=["${{ inputs.release }}"]' >> "$GITHUB_OUTPUT"
+          fi
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.flavour || 'all' }}" = "all" ]; then
+            echo 'flavours=["minimal","server","desktop-xfce"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'flavours=["${{ inputs.flavour }}"]' >> "$GITHUB_OUTPUT"
+          fi
+
+  build-orangepi-4-pro:
+    needs: prepare
+    name: Build Orange Pi 4 Pro (${{ matrix.release }} ${{ matrix.flavour }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        release: ${{ fromJson(needs.prepare.outputs.releases) }}
+        flavour: ${{ fromJson(needs.prepare.outputs.flavours) }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -86,7 +116,7 @@ jobs:
           BUILD_MINIMAL="no"
           BUILD_DESKTOP="no"
           DESKTOP_ENV_ARGS=""
-          case "${{ inputs.flavour || 'minimal' }}" in
+          case "${{ matrix.flavour }}" in
             minimal) BUILD_MINIMAL="yes" ;;
             server) ;;
             desktop-xfce)
@@ -105,7 +135,7 @@ jobs:
             GITHUB_MIRROR=github \
             MAINLINE_MIRROR=google \
             BUILD_OPT=image \
-            RELEASE=${{ inputs.release || 'trixie' }} \
+            RELEASE=${{ matrix.release }} \
             BUILD_MINIMAL=${BUILD_MINIMAL} \
             BUILD_DESKTOP=${BUILD_DESKTOP} \
             ${DESKTOP_ENV_ARGS}
@@ -121,8 +151,8 @@ jobs:
           ENV_FILE: a733Env.txt
           RELEASE_FILE: a733-release
           MOTD_FILE: 10-a733-header
-          RELEASE: ${{ inputs.release || 'trixie' }}
-          FLAVOUR: ${{ inputs.flavour || 'minimal' }}
+          RELEASE: ${{ matrix.release }}
+          FLAVOUR: ${{ matrix.flavour }}
         run: bash ./scripts/ci-customize-image.sh
 
       - name: Build EDK2 Image for Orange Pi 4 Pro
@@ -130,18 +160,18 @@ jobs:
           BOARD_DIR: orangepi-4-pro
           BOARD_NAME: "Orange Pi 4 Pro"
           IMG_PREFIX: OrangePi-4-Pro
-          RELEASE: ${{ inputs.release || 'trixie' }}
-          FLAVOUR: ${{ inputs.flavour || 'minimal' }}
+          RELEASE: ${{ matrix.release }}
+          FLAVOUR: ${{ matrix.flavour }}
         run: bash ./scripts/ci-build-edk2-image.sh
 
       - name: Publish Orange Pi 4 Pro GitHub Release
         if: ${{ github.event_name == 'schedule' || inputs.publish_release }}
         uses: softprops/action-gh-release@v2
         with:
-          name: Orange Pi 4 Pro (${{ inputs.release || 'trixie' }} ${{ inputs.flavour || 'minimal' }})
-          tag_name: ${{ inputs.tag_name || format('orangepi-4-pro-{0}-{1}', (inputs.release || 'trixie'), (inputs.flavour || 'minimal')) }}
+          name: Orange Pi 4 Pro (${{ matrix.release }} ${{ matrix.flavour }})
+          tag_name: ${{ inputs.tag_name || format('orangepi-4-pro-{0}-{1}', matrix.release, matrix.flavour) }}
           body: |
-            ## Orange Pi 4 Pro (${{ inputs.release || 'trixie' }} ${{ inputs.flavour || 'minimal' }}) — Linux 7.4-rc6
+            ## Orange Pi 4 Pro (${{ matrix.release }} ${{ matrix.flavour }}) — Linux 7.4-rc6
 
             ### Default Login
             - **Username:** `orangepi`
@@ -150,18 +180,18 @@ jobs:
 
             ### Download & Verify
             ```bash
-            wget https://github.com/jonas5/Allwinner-A733-kernel/releases/download/${{ inputs.tag_name || format('orangepi-4-pro-{0}-{1}', (inputs.release || 'trixie'), (inputs.flavour || 'minimal')) }}/OrangePi-4-Pro_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux7.4.img.xz
-            wget https://github.com/jonas5/Allwinner-A733-kernel/releases/download/${{ inputs.tag_name || format('orangepi-4-pro-{0}-{1}', (inputs.release || 'trixie'), (inputs.flavour || 'minimal')) }}/OrangePi-4-Pro_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux7.4.img.xz.sha256
-            sha256sum -c OrangePi-4-Pro_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux7.4.img.xz.sha256
+            wget https://github.com/jonas5/Allwinner-A733-kernel/releases/download/${{ inputs.tag_name || format('orangepi-4-pro-{0}-{1}', matrix.release, matrix.flavour) }}/OrangePi-4-Pro_${{ matrix.release }}_${{ matrix.flavour }}_linux7.4.img.xz
+            wget https://github.com/jonas5/Allwinner-A733-kernel/releases/download/${{ inputs.tag_name || format('orangepi-4-pro-{0}-{1}', matrix.release, matrix.flavour) }}/OrangePi-4-Pro_${{ matrix.release }}_${{ matrix.flavour }}_linux7.4.img.xz.sha256
+            sha256sum -c OrangePi-4-Pro_${{ matrix.release }}_${{ matrix.flavour }}_linux7.4.img.xz.sha256
             ```
 
             ### Write to microSD / eMMC
             Replace `/dev/sdX` with your target block device (check with `lsblk` first):
             ```bash
-            xzcat OrangePi-4-Pro_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux7.4.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
+            xzcat OrangePi-4-Pro_${{ matrix.release }}_${{ matrix.flavour }}_linux7.4.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
             sync
             ```
-            *(Or flash `OrangePi-4-Pro_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux7.4.img.xz` directly with **Raspberry Pi Imager** / **balenaEtcher**.)*
+            *(Or flash `OrangePi-4-Pro_${{ matrix.release }}_${{ matrix.flavour }}_linux7.4.img.xz` directly with **Raspberry Pi Imager** / **balenaEtcher**.)*
           files: |
             *.img.xz
             *.img.xz.sha256

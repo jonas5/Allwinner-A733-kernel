@@ -9,9 +9,10 @@ on:
       release:
         description: "Target Distribution"
         required: true
-        default: "noble"
+        default: "all"
         type: choice
         options:
+          - all
           - noble
           - trixie
           - bookworm
@@ -42,23 +43,31 @@ jobs:
   prepare:
     runs-on: ubuntu-24.04
     outputs:
+      releases: ${{ steps.set-matrix.outputs.releases }}
       flavours: ${{ steps.set-matrix.outputs.flavours }}
     steps:
       - id: set-matrix
         run: |
-          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.flavour }}" = "all" ]; then
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.release || 'all' }}" = "all" ]; then
+            echo 'releases=["noble","trixie","bookworm"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'releases=["${{ inputs.release }}"]' >> "$GITHUB_OUTPUT"
+          fi
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.flavour || 'all' }}" = "all" ]; then
             echo 'flavours=["minimal","server","desktop-xfce"]' >> "$GITHUB_OUTPUT"
           else
-            echo 'flavours=["${{ inputs.flavour || '''minimal''' }}"]' >> "$GITHUB_OUTPUT"
+            echo 'flavours=["${{ inputs.flavour }}"]' >> "$GITHUB_OUTPUT"
           fi
 
   build-radxa-a7s:
     needs: prepare
-    name: Build Radxa Cubie A7S (${{ inputs.release || 'trixie' }} ${{ matrix.flavour }})
+    name: Build Radxa Cubie A7S (${{ matrix.release }} ${{ matrix.flavour }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
+        release: ${{ fromJson(needs.prepare.outputs.releases) }}
         flavour: ${{ fromJson(needs.prepare.outputs.flavours) }}
     steps:
       - name: Checkout repository
@@ -125,7 +134,7 @@ jobs:
             GITHUB_MIRROR=github \
             MAINLINE_MIRROR=google \
             BUILD_OPT=image \
-            RELEASE=${{ inputs.release || 'trixie' }} \
+            RELEASE=${{ matrix.release }} \
             BUILD_MINIMAL=${BUILD_MINIMAL} \
             BUILD_DESKTOP=${BUILD_DESKTOP} \
             ${DESKTOP_ENV_ARGS}
@@ -141,7 +150,7 @@ jobs:
           ENV_FILE: radxaEnv.txt
           RELEASE_FILE: radxa-release
           MOTD_FILE: 10-radxa-header
-          RELEASE: ${{ inputs.release || 'trixie' }}
+          RELEASE: ${{ matrix.release }}
           FLAVOUR: ${{ matrix.flavour }}
         run: bash ./scripts/ci-customize-image.sh
 
@@ -149,10 +158,10 @@ jobs:
         if: ${{ github.event_name == 'schedule' || inputs.publish_release }}
         uses: softprops/action-gh-release@v2
         with:
-          name: Radxa Cubie A7S (${{ inputs.release || 'trixie' }} ${{ matrix.flavour }})
-          tag_name: ${{ inputs.tag_name || format('radxa-cubie-a7s-{0}-{1}', (inputs.release || 'trixie'), matrix.flavour) }}
+          name: Radxa Cubie A7S (${{ matrix.release }} ${{ matrix.flavour }})
+          tag_name: ${{ inputs.tag_name || format('radxa-cubie-a7s-{0}-{1}', matrix.release, matrix.flavour) }}
           body: |
-            ## Radxa Cubie A7S (${{ inputs.release || 'trixie' }} ${{ matrix.flavour }}) — Linux 7.4-rc6
+            ## Radxa Cubie A7S (${{ matrix.release }} ${{ matrix.flavour }}) — Linux 7.4-rc6
 
             ### Default Login
             - **Username:** `radxa`
@@ -161,18 +170,18 @@ jobs:
 
             ### Download & Verify
             ```bash
-            wget https://github.com/jonas5/Allwinner-A733-kernel/releases/download/${{ inputs.tag_name || format('radxa-cubie-a7s-{0}-{1}', (inputs.release || 'trixie'), matrix.flavour) }}/Radxa-Cubie-A7S_${{ inputs.release || 'trixie' }}_${{ matrix.flavour }}_linux7.4.img.xz
-            wget https://github.com/jonas5/Allwinner-A733-kernel/releases/download/${{ inputs.tag_name || format('radxa-cubie-a7s-{0}-{1}', (inputs.release || 'trixie'), matrix.flavour) }}/Radxa-Cubie-A7S_${{ inputs.release || 'trixie' }}_${{ matrix.flavour }}_linux7.4.img.xz.sha256
-            sha256sum -c Radxa-Cubie-A7S_${{ inputs.release || 'trixie' }}_${{ matrix.flavour }}_linux7.4.img.xz.sha256
+            wget https://github.com/jonas5/Allwinner-A733-kernel/releases/download/${{ inputs.tag_name || format('radxa-cubie-a7s-{0}-{1}', matrix.release, matrix.flavour) }}/Radxa-Cubie-A7S_${{ matrix.release }}_${{ matrix.flavour }}_linux7.4.img.xz
+            wget https://github.com/jonas5/Allwinner-A733-kernel/releases/download/${{ inputs.tag_name || format('radxa-cubie-a7s-{0}-{1}', matrix.release, matrix.flavour) }}/Radxa-Cubie-A7S_${{ matrix.release }}_${{ matrix.flavour }}_linux7.4.img.xz.sha256
+            sha256sum -c Radxa-Cubie-A7S_${{ matrix.release }}_${{ matrix.flavour }}_linux7.4.img.xz.sha256
             ```
 
             ### Write to microSD / eMMC
             Replace `/dev/sdX` with your target block device (check with `lsblk` first):
             ```bash
-            xzcat Radxa-Cubie-A7S_${{ inputs.release || 'trixie' }}_${{ matrix.flavour }}_linux7.4.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
+            xzcat Radxa-Cubie-A7S_${{ matrix.release }}_${{ matrix.flavour }}_linux7.4.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
             sync
             ```
-            *(Or flash `Radxa-Cubie-A7S_${{ inputs.release || 'trixie' }}_${{ matrix.flavour }}_linux7.4.img.xz` directly with **Raspberry Pi Imager** / **balenaEtcher**.)*
+            *(Or flash `Radxa-Cubie-A7S_${{ matrix.release }}_${{ matrix.flavour }}_linux7.4.img.xz` directly with **Raspberry Pi Imager** / **balenaEtcher**.)*
           files: |
             *.img.xz
             *.img.xz.sha256
