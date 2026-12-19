@@ -231,10 +231,9 @@ index b6df344..db16d1a 100755
  		if [[ $NO_HOST_RELEASE_CHECK == yes ]]; then
  			display_alert "You are running on an unsupported system" "${HOSTRELEASE:-(unknown)}" "wrn"
  			display_alert "Do not report any errors, warnings or other issues encountered beyond this point" "" "wrn"
-@@ -1580,6 +1580,15 @@ prepare_host()
- 				"arm-gnu-toolchain-12.3.rel1-x86_64-aarch64-none-linux-gnu.tar.xz"
- 				)
- 			;;
+@@ -1546,5 +1546,14 @@ prepare_host()
+ 
+ 		case ${BOARDFAMILY} in
 +			sun60iw2)
 +			local toolchains=(
 +				"gcc-linaro-7.4.1-2019.02-x86_64_arm-linux-gnueabi.tar.xz"
@@ -246,7 +245,7 @@ index b6df344..db16d1a 100755
 +			;;
  			*)
  			local toolchains=(
- 				"ky-toolchain-linux-glibc-x86_64-v1.0.1.tar.xz"
+ 				"arm-gnu-toolchain-12.3.rel1-x86_64-aarch64-none-linux-gnu.tar.xz"
 @@ -1784,7 +1793,7 @@ download_and_verify()
  	if [[ ! -f "${localdir}/${filename}.complete" ]]; then
  		if [[ ! `timeout 10 curl --head --fail --silent ${server}${remotedir}/${filename} 2>&1 >/dev/null` ]]; then
