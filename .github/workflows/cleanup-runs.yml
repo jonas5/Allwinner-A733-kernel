@@ -3,7 +3,7 @@ name: Cleanup Old Workflow Runs
 on:
   schedule:
     # Run daily at 01:00 UTC
-    - cron: '11 1 * * *'
+    - cron: '30 23 * * *'
   workflow_dispatch:
     inputs:
       retention_days:

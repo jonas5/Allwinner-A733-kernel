@@ -1,0 +1,52 @@
+name: Schedule Linux 7.4 Builds (linux-7.4-wip)
+
+on:
+  schedule:
+    - cron: '35 2 * * *'   # Radxa Cubie A7A (7.4)
+    - cron: '15 7 * * *'   # Orange Pi 4 Pro (7.4)
+    - cron: '55 11 * * *'  # Radxa Cubie A7S (7.4)
+    - cron: '35 16 * * *'  # Banana Pi BPI-M8 (7.4)
+    - cron: '15 21 * * *'  # Arch Linux ARM (7.4)
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Workflow to dispatch on linux-7.4-wip"
+        required: true
+        default: "radxa-a7a.yml"
+        type: choice
+        options:
+          - radxa-a7a.yml
+          - orangepi-4-pro.yml
+          - radxa-a7s.yml
+          - bananapi-m8.yml
+          - archlinux.yml
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  dispatch-7-4:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Dispatch Linux 7.4 workflow on linux-7.4-wip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          WF="${{ inputs.target || '' }}"
+          if [ -z "$WF" ]; then
+            case "${{ github.event.schedule }}" in
+              "35 2 * * *")  WF="radxa-a7a.yml" ;;
+              "15 7 * * *")  WF="orangepi-4-pro.yml" ;;
+              "55 11 * * *") WF="radxa-a7s.yml" ;;
+              "35 16 * * *") WF="bananapi-m8.yml" ;;
+              "15 21 * * *") WF="archlinux.yml" ;;
+              *) echo "Unknown schedule: ${{ github.event.schedule }}"; exit 1 ;;
+            esac
+          fi
+          echo "Dispatching ${WF} on linux-7.4-wip..."
+          if [ "$WF" = "archlinux.yml" ]; then
+            gh workflow run "$WF" --repo "${{ github.repository }}" --ref linux-7.4-wip               -f board=all -f flavour=all -f publish_release=true
+          else
+            gh workflow run "$WF" --repo "${{ github.repository }}" --ref linux-7.4-wip               -f release=all -f flavour=all -f publish_release=true
+          fi

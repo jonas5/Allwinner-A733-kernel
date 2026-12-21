@@ -3,24 +3,26 @@ name: Build Banana Pi BPI-M8 Image
 on:
   schedule:
     # Daily Banana Pi BPI-M8 release at 14:00 UTC (staggered 6h apart)
-    - cron: '37 14 * * *'
+    - cron: '15 14 * * *'
   workflow_dispatch:
     inputs:
       release:
         description: "Target Distribution"
         required: true
-        default: "noble"
+        default: "all"
         type: choice
         options:
+          - all
           - noble
           - trixie
           - bookworm
       flavour:
         description: "Flavour / Edition"
         required: true
-        default: "minimal"
+        default: "all"
         type: choice
         options:
+          - all
           - minimal
           - server
           - desktop-xfce
@@ -38,9 +40,35 @@ permissions:
   contents: write
 
 jobs:
-  build-bananapi-m8:
-    name: Build Banana Pi BPI-M8 (${{ inputs.release || 'trixie' }} ${{ inputs.flavour || 'minimal' }})
+  prepare:
     runs-on: ubuntu-24.04
+    outputs:
+      releases: ${{ steps.set-matrix.outputs.releases }}
+      flavours: ${{ steps.set-matrix.outputs.flavours }}
+    steps:
+      - id: set-matrix
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.release || 'all' }}" = "all" ]; then
+            echo 'releases=["noble","trixie","bookworm"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'releases=["${{ inputs.release }}"]' >> "$GITHUB_OUTPUT"
+          fi
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.flavour || 'all' }}" = "all" ]; then
+            echo 'flavours=["minimal","server","desktop-xfce"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'flavours=["${{ inputs.flavour }}"]' >> "$GITHUB_OUTPUT"
+          fi
+
+  build-bananapi-m8:
+    needs: prepare
+    name: Build Banana Pi BPI-M8 (${{ matrix.release }} ${{ matrix.flavour }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        release: ${{ fromJson(needs.prepare.outputs.releases) }}
+        flavour: ${{ fromJson(needs.prepare.outputs.flavours) }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -87,7 +115,7 @@ jobs:
           BUILD_MINIMAL="no"
           BUILD_DESKTOP="no"
           DESKTOP_ENV_ARGS=""
-          case "${{ inputs.flavour || 'minimal' }}" in
+          case "${{ matrix.flavour }}" in
             minimal) BUILD_MINIMAL="yes" ;;
             server) ;;
             desktop-xfce)
@@ -106,7 +134,7 @@ jobs:
             GITHUB_MIRROR=github \
             MAINLINE_MIRROR=google \
             BUILD_OPT=image \
-            RELEASE=${{ inputs.release || 'trixie' }} \
+            RELEASE=${{ matrix.release }} \
             BUILD_MINIMAL=${BUILD_MINIMAL} \
             BUILD_DESKTOP=${BUILD_DESKTOP} \
             ${DESKTOP_ENV_ARGS}
@@ -122,18 +150,18 @@ jobs:
           ENV_FILE: bananapiEnv.txt
           RELEASE_FILE: bananapi-release
           MOTD_FILE: 10-bananapi-header
-          RELEASE: ${{ inputs.release || 'trixie' }}
-          FLAVOUR: ${{ inputs.flavour || 'minimal' }}
+          RELEASE: ${{ matrix.release }}
+          FLAVOUR: ${{ matrix.flavour }}
         run: bash ./scripts/ci-customize-image.sh
 
       - name: Publish Banana Pi BPI-M8 GitHub Release
         if: ${{ github.event_name == 'schedule' || inputs.publish_release }}
         uses: softprops/action-gh-release@v2
         with:
-          name: Banana Pi BPI-M8 (${{ inputs.release || 'trixie' }} ${{ inputs.flavour || 'minimal' }})
-          tag_name: ${{ inputs.tag_name || format('bananapi-m8-{0}-{1}', (inputs.release || 'trixie'), (inputs.flavour || 'minimal')) }}
+          name: Banana Pi BPI-M8 (${{ matrix.release }} ${{ matrix.flavour }})
+          tag_name: ${{ inputs.tag_name || format('bananapi-m8-{0}-{1}', matrix.release, matrix.flavour) }}
           body: |
-            ## Banana Pi BPI-M8 (${{ inputs.release || 'trixie' }} ${{ inputs.flavour || 'minimal' }}) — Linux 6.18.67
+            ## Banana Pi BPI-M8 (${{ matrix.release }} ${{ matrix.flavour }}) — Linux 6.18.67
 
             ### Default Login
             - **Username:** `bananapi`
@@ -142,18 +170,18 @@ jobs:
 
             ### Download & Verify
             ```bash
-            wget https://github.com/jonas5/Allwinner-A733-kernel/releases/download/${{ inputs.tag_name || format('bananapi-m8-{0}-{1}', (inputs.release || 'trixie'), (inputs.flavour || 'minimal')) }}/Banana-Pi-BPI-M8_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux6.18.67.img.xz
-            wget https://github.com/jonas5/Allwinner-A733-kernel/releases/download/${{ inputs.tag_name || format('bananapi-m8-{0}-{1}', (inputs.release || 'trixie'), (inputs.flavour || 'minimal')) }}/Banana-Pi-BPI-M8_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux6.18.67.img.xz.sha256
-            sha256sum -c Banana-Pi-BPI-M8_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux6.18.67.img.xz.sha256
+            wget https://github.com/jonas5/Allwinner-A733-kernel/releases/download/${{ inputs.tag_name || format('bananapi-m8-{0}-{1}', matrix.release, matrix.flavour) }}/Banana-Pi-BPI-M8_${{ matrix.release }}_${{ matrix.flavour }}_linux6.18.67.img.xz
+            wget https://github.com/jonas5/Allwinner-A733-kernel/releases/download/${{ inputs.tag_name || format('bananapi-m8-{0}-{1}', matrix.release, matrix.flavour) }}/Banana-Pi-BPI-M8_${{ matrix.release }}_${{ matrix.flavour }}_linux6.18.67.img.xz.sha256
+            sha256sum -c Banana-Pi-BPI-M8_${{ matrix.release }}_${{ matrix.flavour }}_linux6.18.67.img.xz.sha256
             ```
 
             ### Write to microSD / eMMC
             Replace `/dev/sdX` with your target block device (check with `lsblk` first):
             ```bash
-            xzcat Banana-Pi-BPI-M8_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux6.18.67.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
+            xzcat Banana-Pi-BPI-M8_${{ matrix.release }}_${{ matrix.flavour }}_linux6.18.67.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
             sync
             ```
-            *(Or flash `Banana-Pi-BPI-M8_${{ inputs.release || 'trixie' }}_${{ inputs.flavour || 'minimal' }}_linux6.18.67.img.xz` directly with **Raspberry Pi Imager** / **balenaEtcher**.)*
+            *(Or flash `Banana-Pi-BPI-M8_${{ matrix.release }}_${{ matrix.flavour }}_linux6.18.67.img.xz` directly with **Raspberry Pi Imager** / **balenaEtcher**.)*
           files: |
             *.img.xz
             *.img.xz.sha256
