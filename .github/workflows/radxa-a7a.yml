@@ -14,6 +14,7 @@ on:
         options:
           - all
           - noble
+          - resolute
           - trixie
           - bookworm
       flavour:
@@ -49,7 +50,7 @@ jobs:
       - id: set-matrix
         run: |
           if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.release || 'all' }}" = "all" ]; then
-            echo 'releases=["noble","trixie","bookworm"]' >> "$GITHUB_OUTPUT"
+            echo 'releases=["noble","resolute","trixie","bookworm"]' >> "$GITHUB_OUTPUT"
           else
             echo 'releases=["${{ inputs.release }}"]' >> "$GITHUB_OUTPUT"
           fi

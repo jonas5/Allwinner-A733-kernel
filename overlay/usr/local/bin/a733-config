@@ -2150,7 +2150,7 @@ detect_release_tag_parts() {
         if [ -n "$paren" ]; then
             for tok in $paren; do
                 case "$tok" in
-                    noble|trixie|bookworm) release="$tok" ;;
+                    noble|resolute|trixie|bookworm) release="$tok" ;;
                     minimal|server|desktop-xfce) flavour="$tok" ;;
                 esac
             done
@@ -2463,6 +2463,7 @@ ui_kernel_upgrade_menu() {
             release=$($UI_TOOL --title "Select Distro" --menu "Target distribution:" "$WT_HEIGHT" "$WT_WIDTH" "$WT_MENU_HEIGHT" \
                 "trixie" "Debian Trixie" \
                 "noble" "Ubuntu Noble" \
+                "resolute" "Ubuntu Resolute Raccoon" \
                 "bookworm" "Debian Bookworm" \
                 3>&1 1>&2 2>&3) || return 0
             flavour=$($UI_TOOL --title "Select Flavour" --menu "Target flavour:" "$WT_HEIGHT" "$WT_WIDTH" "$WT_MENU_HEIGHT" \
