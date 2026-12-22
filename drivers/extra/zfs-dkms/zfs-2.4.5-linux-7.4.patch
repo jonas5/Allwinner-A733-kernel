@@ -1,0 +1,806 @@
+--- a/META
++++ b/META
+@@ -6,5 +6,5 @@
+ Release-Tags:  relext
+ License:       CDDL
+ Author:        OpenZFS
+-Linux-Maximum: 7.3
++Linux-Maximum: 7.4
+ Linux-Minimum: 4.18
+--- a/configure
++++ b/configure
+@@ -35282,7 +35282,7 @@
+ 		#include <linux/xattr.h>
+ 
+ 		static int set(const struct xattr_handler *handler,
+-			struct mnt_idmap *idmap,
++			const struct mnt_idmap *idmap,
+ 			struct dentry *dentry, struct inode *inode,
+ 			const char *name, const void *buffer,
+ 			size_t size, int flags)
+@@ -35343,7 +35343,7 @@
+ 		#include <linux/xattr.h>
+ 
+ 		static int set(const struct xattr_handler *handler,
+-			struct mnt_idmap *idmap,
++			const struct mnt_idmap *idmap,
+ 			struct dentry *dentry, struct inode *inode,
+ 			const char *name, const void *buffer,
+ 			size_t size, int flags)
+@@ -36287,7 +36287,7 @@
+ 
+ 		#include <linux/fs.h>
+ 
+-		static int set_acl_fn(struct mnt_idmap *idmap,
++		static int set_acl_fn(const struct mnt_idmap *idmap,
+ 		    struct dentry *dent, struct posix_acl *acl,
+ 		    int type) { return 0; }
+ 
+@@ -36346,7 +36346,7 @@
+ 
+ 		#include <linux/fs.h>
+ 
+-		static int set_acl_fn(struct mnt_idmap *idmap,
++		static int set_acl_fn(const struct mnt_idmap *idmap,
+ 		    struct dentry *dent, struct posix_acl *acl,
+ 		    int type) { return 0; }
+ 
+@@ -36789,7 +36789,7 @@
+ 		#include <linux/fs.h>
+ 
+ 		static int test_setattr(
+-		    struct mnt_idmap *idmap,
++		    const struct mnt_idmap *idmap,
+ 		    struct dentry *de, struct iattr *ia)
+ 		    { return 0; }
+ 
+@@ -36849,7 +36849,7 @@
+ 		#include <linux/fs.h>
+ 
+ 		static int test_setattr(
+-		    struct mnt_idmap *idmap,
++		    const struct mnt_idmap *idmap,
+ 		    struct dentry *de, struct iattr *ia)
+ 		    { return 0; }
+ 
+@@ -37046,7 +37046,7 @@
+ 		#include <linux/fs.h>
+ 
+ 		static int test_getattr(
+-		    struct mnt_idmap *idmap,
++		    const struct mnt_idmap *idmap,
+ 		    const struct path *p, struct kstat *k,
+ 		    u32 request_mask, unsigned int query_flags)
+ 		    { return 0; }
+@@ -37107,7 +37107,7 @@
+ 		#include <linux/fs.h>
+ 
+ 		static int test_getattr(
+-		    struct mnt_idmap *idmap,
++		    const struct mnt_idmap *idmap,
+ 		    const struct path *p, struct kstat *k,
+ 		    u32 request_mask, unsigned int query_flags)
+ 		    { return 0; }
+@@ -38182,7 +38182,7 @@
+ 
+ 		#include <linux/fs.h>
+ 
+-		static struct dentry *mkdir(struct mnt_idmap *idmap,
++		static struct dentry *mkdir(const struct mnt_idmap *idmap,
+ 			struct inode *inode, struct dentry *dentry,
+ 			umode_t umode) { return dentry; }
+ 		static const struct inode_operations
+@@ -38240,7 +38240,7 @@
+ 
+ 		#include <linux/fs.h>
+ 
+-		static struct dentry *mkdir(struct mnt_idmap *idmap,
++		static struct dentry *mkdir(const struct mnt_idmap *idmap,
+ 			struct inode *inode, struct dentry *dentry,
+ 			umode_t umode) { return dentry; }
+ 		static const struct inode_operations
+@@ -38306,7 +38306,7 @@
+ 
+ 		#include <linux/fs.h>
+ 
+-		static int mkdir(struct mnt_idmap *idmap,
++		static int mkdir(const struct mnt_idmap *idmap,
+ 			struct inode *inode, struct dentry *dentry,
+ 			umode_t umode) { return 0; }
+ 		static const struct inode_operations
+@@ -38364,7 +38364,7 @@
+ 
+ 		#include <linux/fs.h>
+ 
+-		static int mkdir(struct mnt_idmap *idmap,
++		static int mkdir(const struct mnt_idmap *idmap,
+ 			struct inode *inode, struct dentry *dentry,
+ 			umode_t umode) { return 0; }
+ 		static const struct inode_operations
+@@ -39168,7 +39168,7 @@
+ 		#include <linux/fs.h>
+ 		#include <linux/sched.h>
+ 
+-		static int inode_create(struct mnt_idmap *idmap,
++		static int inode_create(const struct mnt_idmap *idmap,
+ 		    struct inode *inode, struct dentry *dentry,
+ 		    umode_t umode) { return 0; }
+ 
+@@ -39228,7 +39228,7 @@
+ 		#include <linux/fs.h>
+ 		#include <linux/sched.h>
+ 
+-		static int inode_create(struct mnt_idmap *idmap,
++		static int inode_create(const struct mnt_idmap *idmap,
+ 		    struct inode *inode, struct dentry *dentry,
+ 		    umode_t umode) { return 0; }
+ 
+@@ -39296,7 +39296,7 @@
+ 		#include <linux/fs.h>
+ 		#include <linux/sched.h>
+ 
+-		static int inode_create(struct mnt_idmap *idmap,
++		static int inode_create(const struct mnt_idmap *idmap,
+ 		    struct inode *inode ,struct dentry *dentry,
+ 		    umode_t umode, bool flag) { return 0; }
+ 
+@@ -39356,7 +39356,7 @@
+ 		#include <linux/fs.h>
+ 		#include <linux/sched.h>
+ 
+-		static int inode_create(struct mnt_idmap *idmap,
++		static int inode_create(const struct mnt_idmap *idmap,
+ 		    struct inode *inode ,struct dentry *dentry,
+ 		    umode_t umode, bool flag) { return 0; }
+ 
+@@ -39679,7 +39679,7 @@
+ 		#include <linux/fs.h>
+ 		#include <linux/sched.h>
+ 
+-		static int test_permission(struct mnt_idmap *idmap,
++		static int test_permission(const struct mnt_idmap *idmap,
+ 		    struct inode *inode, int mask) { return 0; }
+ 
+ 		static const struct inode_operations
+@@ -39738,7 +39738,7 @@
+ 		#include <linux/fs.h>
+ 		#include <linux/sched.h>
+ 
+-		static int test_permission(struct mnt_idmap *idmap,
++		static int test_permission(const struct mnt_idmap *idmap,
+ 		    struct inode *inode, int mask) { return 0; }
+ 
+ 		static const struct inode_operations
+@@ -39930,7 +39930,7 @@
+ #include <linux/module.h>
+ 
+ 		#include <linux/fs.h>
+-		static int tmpfile(struct mnt_idmap *idmap,
++		static int tmpfile(const struct mnt_idmap *idmap,
+ 		    struct inode *inode, struct file *file,
+ 		    umode_t mode) { return 0; }
+ 		static struct inode_operations
+@@ -39987,7 +39987,7 @@
+ #include <linux/module.h>
+ 
+ 		#include <linux/fs.h>
+-		static int tmpfile(struct mnt_idmap *idmap,
++		static int tmpfile(const struct mnt_idmap *idmap,
+ 		    struct inode *inode, struct file *file,
+ 		    umode_t mode) { return 0; }
+ 		static struct inode_operations
+@@ -47848,7 +47848,7 @@
+ #include <linux/module.h>
+ 
+ 		#include <linux/fs.h>
+-		static int rename_fn(struct mnt_idmap *idmap, struct inode *sip,
++		static int rename_fn(const struct mnt_idmap *idmap, struct inode *sip,
+ 			struct dentry *sdp, struct inode *tip, struct dentry *tdp,
+ 			unsigned int flags) { return 0; }
+ 
+@@ -47906,7 +47906,7 @@
+ #include <linux/module.h>
+ 
+ 		#include <linux/fs.h>
+-		static int rename_fn(struct mnt_idmap *idmap, struct inode *sip,
++		static int rename_fn(const struct mnt_idmap *idmap, struct inode *sip,
+ 			struct dentry *sdp, struct inode *tip, struct dentry *tdp,
+ 			unsigned int flags) { return 0; }
+ 
+@@ -48679,7 +48679,7 @@
+ 		#include <linux/fs.h>
+ 		#include <linux/sched.h>
+ 
+-		static int tmp_mknod(struct mnt_idmap *idmap,
++		static int tmp_mknod(const struct mnt_idmap *idmap,
+ 		    struct inode *inode ,struct dentry *dentry,
+ 		    umode_t u, dev_t d) { return 0; }
+ 
+@@ -48739,7 +48739,7 @@
+ 		#include <linux/fs.h>
+ 		#include <linux/sched.h>
+ 
+-		static int tmp_mknod(struct mnt_idmap *idmap,
++		static int tmp_mknod(const struct mnt_idmap *idmap,
+ 		    struct inode *inode ,struct dentry *dentry,
+ 		    umode_t u, dev_t d) { return 0; }
+ 
+@@ -48935,7 +48935,7 @@
+ 
+ 		#include <linux/fs.h>
+ 		#include <linux/sched.h>
+-		static int tmp_symlink(struct mnt_idmap *idmap,
++		static int tmp_symlink(const struct mnt_idmap *idmap,
+ 		    struct inode *inode ,struct dentry *dentry,
+ 		    const char *path) { return 0; }
+ 
+@@ -48994,7 +48994,7 @@
+ 
+ 		#include <linux/fs.h>
+ 		#include <linux/sched.h>
+-		static int tmp_symlink(struct mnt_idmap *idmap,
++		static int tmp_symlink(const struct mnt_idmap *idmap,
+ 		    struct inode *inode ,struct dentry *dentry,
+ 		    const char *path) { return 0; }
+ 
+@@ -93071,7 +93071,7 @@
+ 		#include <linux/xattr.h>
+ 
+ 		static int set(const struct xattr_handler *handler,
+-			struct mnt_idmap *idmap,
++			const struct mnt_idmap *idmap,
+ 			struct dentry *dentry, struct inode *inode,
+ 			const char *name, const void *buffer,
+ 			size_t size, int flags)
+@@ -93132,7 +93132,7 @@
+ 		#include <linux/xattr.h>
+ 
+ 		static int set(const struct xattr_handler *handler,
+-			struct mnt_idmap *idmap,
++			const struct mnt_idmap *idmap,
+ 			struct dentry *dentry, struct inode *inode,
+ 			const char *name, const void *buffer,
+ 			size_t size, int flags)
+@@ -94076,7 +94076,7 @@
+ 
+ 		#include <linux/fs.h>
+ 
+-		static int set_acl_fn(struct mnt_idmap *idmap,
++		static int set_acl_fn(const struct mnt_idmap *idmap,
+ 		    struct dentry *dent, struct posix_acl *acl,
+ 		    int type) { return 0; }
+ 
+@@ -94135,7 +94135,7 @@
+ 
+ 		#include <linux/fs.h>
+ 
+-		static int set_acl_fn(struct mnt_idmap *idmap,
++		static int set_acl_fn(const struct mnt_idmap *idmap,
+ 		    struct dentry *dent, struct posix_acl *acl,
+ 		    int type) { return 0; }
+ 
+@@ -94578,7 +94578,7 @@
+ 		#include <linux/fs.h>
+ 
+ 		static int test_setattr(
+-		    struct mnt_idmap *idmap,
++		    const struct mnt_idmap *idmap,
+ 		    struct dentry *de, struct iattr *ia)
+ 		    { return 0; }
+ 
+@@ -94638,7 +94638,7 @@
+ 		#include <linux/fs.h>
+ 
+ 		static int test_setattr(
+-		    struct mnt_idmap *idmap,
++		    const struct mnt_idmap *idmap,
+ 		    struct dentry *de, struct iattr *ia)
+ 		    { return 0; }
+ 
+@@ -94835,7 +94835,7 @@
+ 		#include <linux/fs.h>
+ 
+ 		static int test_getattr(
+-		    struct mnt_idmap *idmap,
++		    const struct mnt_idmap *idmap,
+ 		    const struct path *p, struct kstat *k,
+ 		    u32 request_mask, unsigned int query_flags)
+ 		    { return 0; }
+@@ -94896,7 +94896,7 @@
+ 		#include <linux/fs.h>
+ 
+ 		static int test_getattr(
+-		    struct mnt_idmap *idmap,
++		    const struct mnt_idmap *idmap,
+ 		    const struct path *p, struct kstat *k,
+ 		    u32 request_mask, unsigned int query_flags)
+ 		    { return 0; }
+@@ -95971,7 +95971,7 @@
+ 
+ 		#include <linux/fs.h>
+ 
+-		static struct dentry *mkdir(struct mnt_idmap *idmap,
++		static struct dentry *mkdir(const struct mnt_idmap *idmap,
+ 			struct inode *inode, struct dentry *dentry,
+ 			umode_t umode) { return dentry; }
+ 		static const struct inode_operations
+@@ -96029,7 +96029,7 @@
+ 
+ 		#include <linux/fs.h>
+ 
+-		static struct dentry *mkdir(struct mnt_idmap *idmap,
++		static struct dentry *mkdir(const struct mnt_idmap *idmap,
+ 			struct inode *inode, struct dentry *dentry,
+ 			umode_t umode) { return dentry; }
+ 		static const struct inode_operations
+@@ -96095,7 +96095,7 @@
+ 
+ 		#include <linux/fs.h>
+ 
+-		static int mkdir(struct mnt_idmap *idmap,
++		static int mkdir(const struct mnt_idmap *idmap,
+ 			struct inode *inode, struct dentry *dentry,
+ 			umode_t umode) { return 0; }
+ 		static const struct inode_operations
+@@ -96153,7 +96153,7 @@
+ 
+ 		#include <linux/fs.h>
+ 
+-		static int mkdir(struct mnt_idmap *idmap,
++		static int mkdir(const struct mnt_idmap *idmap,
+ 			struct inode *inode, struct dentry *dentry,
+ 			umode_t umode) { return 0; }
+ 		static const struct inode_operations
+@@ -96957,7 +96957,7 @@
+ 		#include <linux/fs.h>
+ 		#include <linux/sched.h>
+ 
+-		static int inode_create(struct mnt_idmap *idmap,
++		static int inode_create(const struct mnt_idmap *idmap,
+ 		    struct inode *inode, struct dentry *dentry,
+ 		    umode_t umode) { return 0; }
+ 
+@@ -97017,7 +97017,7 @@
+ 		#include <linux/fs.h>
+ 		#include <linux/sched.h>
+ 
+-		static int inode_create(struct mnt_idmap *idmap,
++		static int inode_create(const struct mnt_idmap *idmap,
+ 		    struct inode *inode, struct dentry *dentry,
+ 		    umode_t umode) { return 0; }
+ 
+@@ -97085,7 +97085,7 @@
+ 		#include <linux/fs.h>
+ 		#include <linux/sched.h>
+ 
+-		static int inode_create(struct mnt_idmap *idmap,
++		static int inode_create(const struct mnt_idmap *idmap,
+ 		    struct inode *inode ,struct dentry *dentry,
+ 		    umode_t umode, bool flag) { return 0; }
+ 
+@@ -97145,7 +97145,7 @@
+ 		#include <linux/fs.h>
+ 		#include <linux/sched.h>
+ 
+-		static int inode_create(struct mnt_idmap *idmap,
++		static int inode_create(const struct mnt_idmap *idmap,
+ 		    struct inode *inode ,struct dentry *dentry,
+ 		    umode_t umode, bool flag) { return 0; }
+ 
+@@ -97468,7 +97468,7 @@
+ 		#include <linux/fs.h>
+ 		#include <linux/sched.h>
+ 
+-		static int test_permission(struct mnt_idmap *idmap,
++		static int test_permission(const struct mnt_idmap *idmap,
+ 		    struct inode *inode, int mask) { return 0; }
+ 
+ 		static const struct inode_operations
+@@ -97527,7 +97527,7 @@
+ 		#include <linux/fs.h>
+ 		#include <linux/sched.h>
+ 
+-		static int test_permission(struct mnt_idmap *idmap,
++		static int test_permission(const struct mnt_idmap *idmap,
+ 		    struct inode *inode, int mask) { return 0; }
+ 
+ 		static const struct inode_operations
+@@ -97719,7 +97719,7 @@
+ #include <linux/module.h>
+ 
+ 		#include <linux/fs.h>
+-		static int tmpfile(struct mnt_idmap *idmap,
++		static int tmpfile(const struct mnt_idmap *idmap,
+ 		    struct inode *inode, struct file *file,
+ 		    umode_t mode) { return 0; }
+ 		static struct inode_operations
+@@ -97776,7 +97776,7 @@
+ #include <linux/module.h>
+ 
+ 		#include <linux/fs.h>
+-		static int tmpfile(struct mnt_idmap *idmap,
++		static int tmpfile(const struct mnt_idmap *idmap,
+ 		    struct inode *inode, struct file *file,
+ 		    umode_t mode) { return 0; }
+ 		static struct inode_operations
+@@ -105637,7 +105637,7 @@
+ #include <linux/module.h>
+ 
+ 		#include <linux/fs.h>
+-		static int rename_fn(struct mnt_idmap *idmap, struct inode *sip,
++		static int rename_fn(const struct mnt_idmap *idmap, struct inode *sip,
+ 			struct dentry *sdp, struct inode *tip, struct dentry *tdp,
+ 			unsigned int flags) { return 0; }
+ 
+@@ -105695,7 +105695,7 @@
+ #include <linux/module.h>
+ 
+ 		#include <linux/fs.h>
+-		static int rename_fn(struct mnt_idmap *idmap, struct inode *sip,
++		static int rename_fn(const struct mnt_idmap *idmap, struct inode *sip,
+ 			struct dentry *sdp, struct inode *tip, struct dentry *tdp,
+ 			unsigned int flags) { return 0; }
+ 
+@@ -106468,7 +106468,7 @@
+ 		#include <linux/fs.h>
+ 		#include <linux/sched.h>
+ 
+-		static int tmp_mknod(struct mnt_idmap *idmap,
++		static int tmp_mknod(const struct mnt_idmap *idmap,
+ 		    struct inode *inode ,struct dentry *dentry,
+ 		    umode_t u, dev_t d) { return 0; }
+ 
+@@ -106528,7 +106528,7 @@
+ 		#include <linux/fs.h>
+ 		#include <linux/sched.h>
+ 
+-		static int tmp_mknod(struct mnt_idmap *idmap,
++		static int tmp_mknod(const struct mnt_idmap *idmap,
+ 		    struct inode *inode ,struct dentry *dentry,
+ 		    umode_t u, dev_t d) { return 0; }
+ 
+@@ -106724,7 +106724,7 @@
+ 
+ 		#include <linux/fs.h>
+ 		#include <linux/sched.h>
+-		static int tmp_symlink(struct mnt_idmap *idmap,
++		static int tmp_symlink(const struct mnt_idmap *idmap,
+ 		    struct inode *inode ,struct dentry *dentry,
+ 		    const char *path) { return 0; }
+ 
+@@ -106783,7 +106783,7 @@
+ 
+ 		#include <linux/fs.h>
+ 		#include <linux/sched.h>
+-		static int tmp_symlink(struct mnt_idmap *idmap,
++		static int tmp_symlink(const struct mnt_idmap *idmap,
+ 		    struct inode *inode ,struct dentry *dentry,
+ 		    const char *path) { return 0; }
+ 
+--- a/include/os/linux/kernel/linux/vfs_compat.h
++++ b/include/os/linux/kernel/linux/vfs_compat.h
+@@ -216,7 +216,7 @@
+ #elif defined(HAVE_IDMAP_IOPS_GETATTR)
+ #define	ZPL_GETATTR_WRAPPER(func)					\
+ static int								\
+-func(struct mnt_idmap *user_ns, const struct path *path,	\
++func(const struct mnt_idmap *user_ns, const struct path *path,	\
+     struct kstat *stat, u32 request_mask, unsigned int query_flags)	\
+ {									\
+ 	return (func##_impl(user_ns, path, stat, request_mask,	\
+--- a/include/os/linux/kernel/linux/xattr_compat.h
++++ b/include/os/linux/kernel/linux/xattr_compat.h
+@@ -80,7 +80,7 @@
+ #if defined(HAVE_XATTR_SET_IDMAP)
+ #define	ZPL_XATTR_SET_WRAPPER(fn)					\
+ static int								\
+-fn(const struct xattr_handler *handler, struct mnt_idmap *user_ns,	\
++fn(const struct xattr_handler *handler, const struct mnt_idmap *user_ns,	\
+     struct dentry *dentry, struct inode *inode, const char *name,	\
+     const void *buffer, size_t size, int flags)	\
+ {									\
+--- a/include/os/linux/spl/sys/types.h
++++ b/include/os/linux/spl/sys/types.h
+@@ -67,15 +67,15 @@
+ 	struct uid_gid_map gid_map;
+ 	refcount_t count;
+ };
+-typedef struct mnt_idmap	zidmap_t;
++typedef const struct mnt_idmap	zidmap_t;
+ #define	idmap_owner(p)	(NULL)
+ #else
+ struct mnt_idmap {
+ 	struct user_namespace *owner;
+ 	refcount_t count;
+ };
+-typedef struct mnt_idmap	zidmap_t;
+-#define	idmap_owner(p)	(((struct mnt_idmap *)p)->owner)
++typedef const struct mnt_idmap	zidmap_t;
++#define	idmap_owner(p)	(((const struct mnt_idmap *)p)->owner)
+ #endif
+ #else
+ typedef struct user_namespace	zidmap_t;
+--- a/include/os/linux/zfs/sys/zpl.h
++++ b/include/os/linux/zfs/sys/zpl.h
+@@ -67,7 +67,7 @@
+ #if defined(CONFIG_FS_POSIX_ACL)
+ 
+ #if defined(HAVE_SET_ACL_IDMAP_DENTRY)
+-extern int zpl_set_acl(struct mnt_idmap *idmap, struct dentry *dentry,
++extern int zpl_set_acl(const struct mnt_idmap *idmap, struct dentry *dentry,
+     struct posix_acl *acl, int type);
+ #elif defined(HAVE_SET_ACL_USERNS)
+ extern int zpl_set_acl(struct user_namespace *userns, struct inode *ip,
+--- a/module/os/linux/zfs/abd_os.c
++++ b/module/os/linux/zfs/abd_os.c
+@@ -239,7 +239,6 @@
+ abd_mark_zfs_page(struct page *page)
+ {
+ 	get_page(page);
+-	SetPagePrivate(page);
+ 	set_page_private(page, ABD_FILE_CACHE_PAGE);
+ }
+ 
+@@ -247,7 +246,6 @@
+ abd_unmark_zfs_page(struct page *page)
+ {
+ 	set_page_private(page, 0UL);
+-	ClearPagePrivate(page);
+ 	put_page(page);
+ }
+ #else
+--- a/module/os/linux/zfs/arc_os.c
++++ b/module/os/linux/zfs/arc_os.c
+@@ -197,7 +197,7 @@
+ 	 * See also the comment above zfs_arc_shrinker_limit.
+ 	 */
+ 	int64_t can_free = btop(arc_evictable_memory());
+-	if (current_is_kswapd() && zfs_arc_shrinker_limit)
++	if (current_is_reclaim_thread() && zfs_arc_shrinker_limit)
+ 		can_free = MIN(can_free, zfs_arc_shrinker_limit);
+ 	return (can_free);
+ }
+@@ -240,7 +240,7 @@
+ 	 * threads were unable to asynchronously keep enough free memory
+ 	 * available.
+ 	 */
+-	if (current_is_kswapd()) {
++	if (current_is_reclaim_thread()) {
+ 		ARCSTAT_BUMP(arcstat_memory_indirect_count);
+ 	} else {
+ 		ARCSTAT_BUMP(arcstat_memory_direct_count);
+@@ -268,7 +268,7 @@
+ 	 * the arc is already going to be evicting, so we just want to
+ 	 * continue to let page writes occur as quickly as possible.
+ 	 */
+-	if (current_is_kswapd()) {
++	if (current_is_reclaim_thread()) {
+ 		if (spa->spa_lowmem_page_load >
+ 		    MAX(arc_sys_free / 4, free_memory) / 4) {
+ 			DMU_TX_STAT_BUMP(dmu_tx_memory_reclaim);
+--- a/module/os/linux/zfs/zfs_ctldir.c
++++ b/module/os/linux/zfs/zfs_ctldir.c
+@@ -1,3 +1,4 @@
++#include <linux/umh.h>
+ // SPDX-License-Identifier: CDDL-1.0
+ /*
+  * CDDL HEADER START
+--- a/module/os/linux/zfs/zfs_vnops_os.c
++++ b/module/os/linux/zfs/zfs_vnops_os.c
+@@ -3874,12 +3874,12 @@
+ 	}
+ 
+ 	/* Another process started write block if required */
+-	if (PageWriteback(pp)) {
++	if (folio_test_writeback(page_folio(pp))) {
+ 		unlock_page(pp);
+ 		zfs_rangelock_exit(lr);
+ 
+ 		if (wbc->sync_mode != WB_SYNC_NONE) {
+-			if (PageWriteback(pp))
++			if (folio_test_writeback(page_folio(pp)))
+ #ifdef HAVE_PAGEMAP_FOLIO_WAIT_BIT
+ 				folio_wait_bit(page_folio(pp), PG_writeback);
+ #else
+--- a/module/os/linux/zfs/zpl_ctldir.c
++++ b/module/os/linux/zfs/zpl_ctldir.c
+@@ -94,7 +94,7 @@
+  */
+ static int
+ #ifdef HAVE_IDMAP_IOPS_GETATTR
+-zpl_root_getattr_impl(struct mnt_idmap *user_ns,
++zpl_root_getattr_impl(const struct mnt_idmap *user_ns,
+     const struct path *path, struct kstat *stat, u32 request_mask,
+     unsigned int query_flags)
+ #elif defined(HAVE_USERNS_IOPS_GETATTR)
+@@ -326,7 +326,7 @@
+     struct dentry *sdentry, struct inode *tdip, struct dentry *tdentry,
+     unsigned int flags)
+ #elif defined(HAVE_IOPS_RENAME_IDMAP)
+-zpl_snapdir_rename(struct mnt_idmap *user_ns, struct inode *sdip,
++zpl_snapdir_rename(const struct mnt_idmap *user_ns, struct inode *sdip,
+     struct dentry *sdentry, struct inode *tdip, struct dentry *tdentry,
+     unsigned int flags)
+ #else
+@@ -370,11 +370,11 @@
+     struct dentry *dentry, umode_t mode)
+ #elif defined(HAVE_IOPS_MKDIR_IDMAP)
+ static int
+-zpl_snapdir_mkdir(struct mnt_idmap *user_ns, struct inode *dip,
++zpl_snapdir_mkdir(const struct mnt_idmap *user_ns, struct inode *dip,
+     struct dentry *dentry, umode_t mode)
+ #elif defined(HAVE_IOPS_MKDIR_DENTRY)
+ static struct dentry *
+-zpl_snapdir_mkdir(struct mnt_idmap *user_ns, struct inode *dip,
++zpl_snapdir_mkdir(const struct mnt_idmap *user_ns, struct inode *dip,
+     struct dentry *dentry, umode_t mode)
+ #else
+ static int
+@@ -416,7 +416,7 @@
+  */
+ static int
+ #ifdef HAVE_IDMAP_IOPS_GETATTR
+-zpl_snapdir_getattr_impl(struct mnt_idmap *user_ns,
++zpl_snapdir_getattr_impl(const struct mnt_idmap *user_ns,
+     const struct path *path, struct kstat *stat, u32 request_mask,
+     unsigned int query_flags)
+ #elif defined(HAVE_USERNS_IOPS_GETATTR)
+@@ -566,7 +566,7 @@
+     const struct path *path, struct kstat *stat, u32 request_mask,
+     unsigned int query_flags)
+ #elif defined(HAVE_IDMAP_IOPS_GETATTR)
+-zpl_shares_getattr_impl(struct mnt_idmap *user_ns,
++zpl_shares_getattr_impl(const struct mnt_idmap *user_ns,
+     const struct path *path, struct kstat *stat, u32 request_mask,
+     unsigned int query_flags)
+ #else
+--- a/module/os/linux/zfs/zpl_file.c
++++ b/module/os/linux/zfs/zpl_file.c
+@@ -473,7 +473,7 @@
+ 	int ret;
+ 
+ 	ASSERT(PageLocked(pp));
+-	ASSERT(!PageWriteback(pp));
++	ASSERT(!folio_test_writeback(page_folio(pp)));
+ 
+ 	cookie = spl_fstrans_mark();
+ 	ret = zfs_putpage(pp->mapping->host, pp, wbc, *for_sync);
+--- a/module/os/linux/zfs/zpl_inode.c
++++ b/module/os/linux/zfs/zpl_inode.c
+@@ -169,10 +169,10 @@
+ zpl_create(struct user_namespace *user_ns, struct inode *dir,
+     struct dentry *dentry, umode_t mode, bool flag)
+ #elif defined(HAVE_IOPS_CREATE_NO_FLAG_ARG)
+-zpl_create(struct mnt_idmap *user_ns, struct inode *dir,
++zpl_create(const struct mnt_idmap *user_ns, struct inode *dir,
+     struct dentry *dentry, umode_t mode)
+ #elif defined(HAVE_IOPS_CREATE_IDMAP)
+-zpl_create(struct mnt_idmap *user_ns, struct inode *dir,
++zpl_create(const struct mnt_idmap *user_ns, struct inode *dir,
+     struct dentry *dentry, umode_t mode, bool flag)
+ #else
+ zpl_create(struct inode *dir, struct dentry *dentry, umode_t mode, bool flag)
+@@ -225,7 +225,7 @@
+ zpl_mknod(struct user_namespace *user_ns, struct inode *dir,
+     struct dentry *dentry, umode_t mode,
+ #elif defined(HAVE_IOPS_MKNOD_IDMAP)
+-zpl_mknod(struct mnt_idmap *user_ns, struct inode *dir,
++zpl_mknod(const struct mnt_idmap *user_ns, struct inode *dir,
+     struct dentry *dentry, umode_t mode,
+ #else
+ zpl_mknod(struct inode *dir, struct dentry *dentry, umode_t mode,
+@@ -284,7 +284,7 @@
+ 
+ static int
+ #ifdef HAVE_TMPFILE_IDMAP
+-zpl_tmpfile(struct mnt_idmap *userns, struct inode *dir,
++zpl_tmpfile(const struct mnt_idmap *userns, struct inode *dir,
+     struct file *file, umode_t mode)
+ #elif !defined(HAVE_TMPFILE_DENTRY)
+ zpl_tmpfile(struct user_namespace *userns, struct inode *dir,
+@@ -383,11 +383,11 @@
+     struct dentry *dentry, umode_t mode)
+ #elif defined(HAVE_IOPS_MKDIR_IDMAP)
+ static int
+-zpl_mkdir(struct mnt_idmap *user_ns, struct inode *dir,
++zpl_mkdir(const struct mnt_idmap *user_ns, struct inode *dir,
+     struct dentry *dentry, umode_t mode)
+ #elif defined(HAVE_IOPS_MKDIR_DENTRY)
+ static struct dentry *
+-zpl_mkdir(struct mnt_idmap *user_ns, struct inode *dir,
++zpl_mkdir(const struct mnt_idmap *user_ns, struct inode *dir,
+     struct dentry *dentry, umode_t mode)
+ #else
+ static int
+@@ -475,7 +475,7 @@
+     const struct path *path, struct kstat *stat, u32 request_mask,
+     unsigned int query_flags)
+ #elif defined(HAVE_IDMAP_IOPS_GETATTR)
+-zpl_getattr_impl(struct mnt_idmap *user_ns,
++zpl_getattr_impl(const struct mnt_idmap *user_ns,
+     const struct path *path, struct kstat *stat, u32 request_mask,
+     unsigned int query_flags)
+ #else
+@@ -576,7 +576,7 @@
+ zpl_setattr(struct user_namespace *user_ns, struct dentry *dentry,
+     struct iattr *ia)
+ #elif defined(HAVE_IDMAP_IOPS_SETATTR)
+-zpl_setattr(struct mnt_idmap *user_ns, struct dentry *dentry,
++zpl_setattr(const struct mnt_idmap *user_ns, struct dentry *dentry,
+     struct iattr *ia)
+ #else
+ zpl_setattr(struct dentry *dentry, struct iattr *ia)
+@@ -650,7 +650,7 @@
+     struct dentry *sdentry, struct inode *tdip, struct dentry *tdentry,
+     unsigned int rflags)
+ #elif defined(HAVE_IOPS_RENAME_IDMAP)
+-zpl_rename(struct mnt_idmap *user_ns, struct inode *sdip,
++zpl_rename(const struct mnt_idmap *user_ns, struct inode *sdip,
+     struct dentry *sdentry, struct inode *tdip, struct dentry *tdentry,
+     unsigned int rflags)
+ #else
+@@ -694,7 +694,7 @@
+ zpl_symlink(struct user_namespace *user_ns, struct inode *dir,
+     struct dentry *dentry, const char *name)
+ #elif defined(HAVE_IOPS_SYMLINK_IDMAP)
+-zpl_symlink(struct mnt_idmap *user_ns, struct inode *dir,
++zpl_symlink(const struct mnt_idmap *user_ns, struct inode *dir,
+     struct dentry *dentry, const char *name)
+ #else
+ zpl_symlink(struct inode *dir, struct dentry *dentry, const char *name)
+--- a/module/os/linux/zfs/zpl_xattr.c
++++ b/module/os/linux/zfs/zpl_xattr.c
+@@ -737,7 +737,7 @@
+ ZPL_XATTR_GET_WRAPPER(zpl_xattr_user_get);
+ 
+ static int
+-__zpl_xattr_user_set(zidmap_t *user_ns,
++__zpl_xattr_user_set(const zidmap_t *user_ns,
+     struct inode *ip, const char *name,
+     const void *value, size_t size, int flags)
+ {
+@@ -839,7 +839,7 @@
+ ZPL_XATTR_GET_WRAPPER(zpl_xattr_trusted_get);
+ 
+ static int
+-__zpl_xattr_trusted_set(zidmap_t *user_ns,
++__zpl_xattr_trusted_set(const zidmap_t *user_ns,
+     struct inode *ip, const char *name,
+     const void *value, size_t size, int flags)
+ {
+@@ -901,7 +901,7 @@
+ ZPL_XATTR_GET_WRAPPER(zpl_xattr_security_get);
+ 
+ static int
+-__zpl_xattr_security_set(zidmap_t *user_ns,
++__zpl_xattr_security_set(const zidmap_t *user_ns,
+     struct inode *ip, const char *name,
+     const void *value, size_t size, int flags)
+ {
+@@ -1041,7 +1041,7 @@
+ zpl_set_acl(struct user_namespace *userns, struct inode *ip,
+     struct posix_acl *acl, int type)
+ #elif defined(HAVE_SET_ACL_IDMAP_DENTRY)
+-zpl_set_acl(struct mnt_idmap *userns, struct dentry *dentry,
++zpl_set_acl(const struct mnt_idmap *userns, struct dentry *dentry,
+     struct posix_acl *acl, int type)
+ #elif defined(HAVE_SET_ACL_USERNS_DENTRY_ARG2)
+ zpl_set_acl(struct user_namespace *userns, struct dentry *dentry,
+@@ -1271,7 +1271,7 @@
+ ZPL_XATTR_GET_WRAPPER(zpl_xattr_acl_get_default);
+ 
+ static int
+-__zpl_xattr_acl_set_access(zidmap_t *mnt_ns,
++__zpl_xattr_acl_set_access(const zidmap_t *mnt_ns,
+     struct inode *ip, const char *name,
+     const void *value, size_t size, int flags)
+ {
+@@ -1313,7 +1313,7 @@
+ ZPL_XATTR_SET_WRAPPER(zpl_xattr_acl_set_access);
+ 
+ static int
+-__zpl_xattr_acl_set_default(zidmap_t *mnt_ns,
++__zpl_xattr_acl_set_default(const zidmap_t *mnt_ns,
+     struct inode *ip, const char *name,
+     const void *value, size_t size, int flags)
+ {
