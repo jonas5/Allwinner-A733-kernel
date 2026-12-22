@@ -173,7 +173,7 @@ jobs:
           name: Orange Pi 4 Pro (${{ matrix.release }} ${{ matrix.flavour }})
           tag_name: ${{ inputs.tag_name || format('orangepi-4-pro-{0}-{1}', matrix.release, matrix.flavour) }}
           body: |
-            ## Orange Pi 4 Pro (${{ matrix.release }} ${{ matrix.flavour }}) — Linux 7.4-rc6
+            ## Orange Pi 4 Pro (${{ matrix.release }} ${{ matrix.flavour }}) — Linux 7.4
 
             ### Default Login
             - **Username:** `orangepi`

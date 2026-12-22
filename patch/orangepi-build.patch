@@ -58,7 +58,7 @@ index 8a88ba9..98987fb 100644
  	;;
 +
 +	next)
-+		# Mainline 7.4.y / v7.4-rc6 kernel + Allwinner sun60iw2 BSP userspace drivers.
++		# Mainline/stable 7.4.y kernel + Allwinner sun60iw2 BSP userspace drivers.
 +		# The BSP driver tree lives outside the kernel and is injected at kernel
 +		# config time (see custom_kernel_config below).
 +		if [[ $GITEE_SERVER == yes ]]; then
@@ -66,10 +66,10 @@ index 8a88ba9..98987fb 100644
 +		elif [[ $MAINLINE_MIRROR == google ]]; then
 +			KERNELSOURCE="https://kernel.googlesource.com/pub/scm/linux/kernel/git/stable/linux-stable.git"
 +		else
-+			KERNELSOURCE="https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git"
++			KERNELSOURCE="https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git"
 +		fi
 +
-+		KERNELBRANCH="tag:v7.4-rc6"
++		KERNELBRANCH="branch:linux-7.4.y"
 +		KERNEL_USE_GCC='> 8.0'
 +		LINUXCONFIG="linux-sun60iw2-next"
 +
