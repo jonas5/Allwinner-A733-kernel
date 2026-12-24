@@ -488,6 +488,9 @@ if [ -d "$MNT/lib/modules" ]; then
   ls -lh "$MOD_TAR" "${MOD_TAR}.sha256"
 fi
 ci_copy_versioned_kernel_debs "${KVER_RAW}"
+if [ -x "drivers/extra/zfs-dkms/build-zfs-dkms-deb.sh" ]; then
+  bash ./drivers/extra/zfs-dkms/build-zfs-dkms-deb.sh . || echo "[!] Warning: zfs-dkms .deb build failed, skipping"
+fi
 
 # 7. Unmount cleanly & compress with sudo xz
 sync
