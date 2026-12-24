@@ -6,6 +6,7 @@ The HDMI monitor may flicker or momentarily blank out during active Gigabit Ethe
 ## Likely Causes
 
 1. **5V USB-C Power Supply Headroom / Voltage Droop**
+   - Banana Pi BPI-M8 uses the **Realtek RTL8211F** Gigabit Ethernet PHY (unlike the **Maxio MAE0621A** PHY on Radxa Cubie A7A/A7S), which can draw more current during an active GbE link.
    - Gigabit Ethernet (`RTL8211F` PHY + `GMAC-210`), HDMI TX (`5520000.hdmi0`), Display Engine (`5000000.de`), and CPU/DRAM all draw peak current simultaneously during network bursts.
    - An underpowered 5V supply, long/thin USB-C cable, or PC USB port can droop under load, affecting the HDMI TMDS/PHY rails (`axp8191-dcdc2` / `axp8191-cldo2`) and causing brief sync loss or flicker.
 
