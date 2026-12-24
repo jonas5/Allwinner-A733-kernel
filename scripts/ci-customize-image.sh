@@ -452,7 +452,7 @@ if { [ ! -x "$MNT/sbin/wpa_supplicant" ] && [ ! -x "$MNT/usr/sbin/wpa_supplicant
     sudo cp -a "$MNT/etc/resolv.conf" "$MNT/etc/resolv.conf.ci_bak"
   fi
   echo "nameserver 1.1.1.1" | sudo tee "$MNT/etc/resolv.conf" >/dev/null
-  sudo chroot "$MNT" env DEBIAN_FRONTEND=noninteractive bash -c     "apt-get update -qq && apt-get install -y -qq --no-install-recommends wpasupplicant iw && apt-get clean && rm -rf /var/lib/apt/lists/*"
+  sudo chroot "$MNT" env DEBIAN_FRONTEND=noninteractive bash -c     "rm -rf /var/lib/apt/lists/* && apt-get update -qq -o Acquire::Languages=none -o Acquire::GzipIndexes=false -o APT::Cache-Limit=100000000 && apt-get install -y -qq --no-install-recommends -o APT::Cache-Limit=100000000 wpasupplicant iw && apt-get clean && rm -rf /var/lib/apt/lists/*"
   sudo rm -f "$MNT/etc/resolv.conf"
   if [ "$had_resolv_symlink" -eq 1 ]; then
     sudo ln -sf "$resolv_target" "$MNT/etc/resolv.conf"
