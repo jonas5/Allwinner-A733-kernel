@@ -51,20 +51,20 @@ If this project saves you time or helps your A733 board run better, consider sup
 
 ## Board Comparison & Choosing the Right A733 SBC
 
-Since all four boards run the same **Allwinner A733 (`sun60iw2`)** SoC (6× Cortex-A55 + 2× Cortex-A76, PowerVR BXM-4-64 GPU, VPU, NPU) on the same Linux kernel and U-Boot base, **raw compute performance is virtually identical across all of them**. Choosing the right board comes down to **board layout, RAM capacity, and the I/O peripherals** your project needs:
+Since all four boards run the same **Allwinner A733 (`sun60iw2`)** SoC (6× Cortex-A55 + 2× Cortex-A76, PowerVR BXM-4-64 GPU, VPU, NPU) on the same Linux kernel and U-Boot base, **raw compute performance is virtually identical across all of them**. Each board is also sold in different **LPDDR5 memory configurations** depending on SKU and retail availability, so choosing the right board mostly comes down to **board layout, available RAM tier, and the I/O peripherals** your project needs:
 
-- **Orange Pi 4 Pro** *(Best for NVMe storage & heavy workloads)*
-  - **Standout feature:** Onboard **M.2 PCIe NVMe slot underneath** the board, paired with **12 GiB LPDDR5** — ideal if you want fast local storage and headroom for compiling, containers, or desktop use.
+- **Orange Pi 4 Pro** *(Best for onboard NVMe storage & heavy workloads)*
+  - **Standout feature:** Onboard **M.2 PCIe NVMe slot underneath** the board (and available in higher-RAM LPDDR5 SKUs such as 12 GiB+) — ideal if you want fast local storage and headroom for compiling, containers, or desktop use.
   - **I/O:** Native HDMI, **USB 3.0 SuperSpeed (`5000M`)**, SDIO `AIC8800D80` Wi-Fi 6, `YT8531` Gigabit Ethernet.
 - **Banana Pi BPI-M8** *(Best for multi-USB-A peripheral setups)*
   - **Standout feature:** **4× USB Type-A ports** onboard (3× via `xhci` `1a86:8091` hub + 1× via `ehci1`) so you can plug in storage, keyboards, dongles, and adapters without carrying an external hub.
-  - **I/O:** Native HDMI, `RTL8211F` Gigabit Ethernet, SDIO `AIC8800D80` Wi-Fi 6, 4 GiB LPDDR5.
-- **Radxa Cubie A7A** *(Balanced 8 GiB HDMI / server SBC)*
-  - **Standout feature:** **8 GiB LPDDR5** with a clean `poweroff` sequence (LEDs off) and straightforward native HDMI.
+  - **I/O:** Native HDMI, `RTL8211F` Gigabit Ethernet, SDIO `AIC8800D80` Wi-Fi 6 (tested on 4 GiB LPDDR5 SKU; other RAM SKUs vary by availability).
+- **Radxa Cubie A7A** *(Balanced HDMI / server SBC)*
+  - **Standout feature:** Clean `poweroff` sequence (LEDs off), straightforward native HDMI, and multiple LPDDR5 RAM tiers depending on SKU (tested on 8 GiB).
   - **I/O:** USB 3.0 Type-A + USB 2.0 Type-A, Gigabit Ethernet, onboard USB `AIC8800D80` Wi-Fi 6/BT.
 - **Radxa Cubie A7S** *(Best for compact / USB-C DisplayPort Alt Mode setups)*
-  - **Standout feature:** Compact layout with working **USB-C DisplayPort Alt Mode** (video + data over Type-C) and clean `poweroff`.
-  - **I/O:** Maxio Gigabit Ethernet, onboard USB `AIC8800D80` Wi-Fi 6/BT, 4 GiB LPDDR5.
+  - **Standout feature:** Compact layout with working **USB-C DisplayPort Alt Mode** (video + data over Type-C) and clean `poweroff` (tested on 4 GiB LPDDR5 SKU; other RAM SKUs vary by availability).
+  - **I/O:** Maxio Gigabit Ethernet, onboard USB `AIC8800D80` Wi-Fi 6/BT.
 
 ---
 
