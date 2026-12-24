@@ -43,7 +43,7 @@ If this project saves you time or helps your A733 board run better, consider sup
 
 ## Board Comparison & Choosing the Right A733 SBC
 
-Since all four boards run the same **Allwinner A733 (`sun60iw2`)** SoC (6× Cortex-A55 + 2× Cortex-A76, PowerVR BXM-4-64 GPU, VPU, NPU) on the same Linux kernel and U-Boot base, **raw compute performance is virtually identical across all of them**. Each board is also sold in different **LPDDR5 memory configurations** depending on SKU and retail availability, so choosing the right board mostly comes down to **board layout, available RAM tier, and the I/O peripherals** your project needs:
+Since all four boards run the same **Allwinner A733 (`sun60iw2`)** SoC (6× Cortex-A55 + 2× Cortex-A76, PowerVR BXM-4-64 GPU, VPU, NPU) on the same Linux kernel and U-Boot base, **raw compute performance is virtually identical across all of them**. Each board is also sold in different **LPDDR5 memory configurations** depending on SKU and retail availability, so choosing the right board mostly comes down to **board layout, available RAM tier, and the I/O peripherals** your project needs (see also [sbc.compare/allwinner-a733](https://sbc.compare/allwinner-a733) for independent benchmarks and side-by-side hardware specs):
 
 - **Orange Pi 4 Pro** *(Best for onboard NVMe storage & heavy workloads)*
   - **Standout feature:** Onboard **M.2 PCIe NVMe slot underneath** the board (and available in higher-RAM LPDDR5 SKUs such as 12 GiB+) — ideal if you want fast local storage and headroom for compiling, containers, or desktop use.
