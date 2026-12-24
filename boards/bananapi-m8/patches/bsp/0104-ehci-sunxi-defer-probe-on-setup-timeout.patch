@@ -1,0 +1,41 @@
+--- a/bsp/drivers/usb/host/ehci-sunxi.c
++++ b/bsp/drivers/usb/host/ehci-sunxi.c
+@@ -680,8 +680,8 @@
+ 
+ 	ret = usb_add_hcd(hcd, sunxi_ehci->irq_no, IRQF_SHARED);
+ 	if (ret != 0) {
+-		DMSG_ERR("ERR: usb_add_hcd failed\n");
+-		ret = -ENOMEM;
++		DMSG_ERR("ERR: usb_add_hcd failed (%d)\n", ret);
++		ret = (ret == -ETIMEDOUT) ? -EPROBE_DEFER : -ENOMEM;
+ 		goto ERR3;
+ 	}
+ 
+@@ -709,6 +709,14 @@
+ 
+ ERR3:
+ 	sunxi_stop_ehci(sunxi_ehci);
++	if (sunxi_ehci->hci_regulator) {
++		regulator_put(sunxi_ehci->hci_regulator);
++		sunxi_ehci->hci_regulator = NULL;
++	}
++	if (sunxi_ehci->supply) {
++		regulator_put(sunxi_ehci->supply);
++		sunxi_ehci->supply = NULL;
++	}
+ 	usb_put_hcd(hcd);
+ 
+ ERR2:
+@@ -826,7 +834,11 @@
+ 		return -1;
+ 	}
+ 
+-	sunxi_insmod_ehci(pdev);
++	ret = sunxi_insmod_ehci(pdev);
++	if (ret == -EPROBE_DEFER) {
++		exit_sunxi_hci(pdev->dev.platform_data);
++		return -EPROBE_DEFER;
++	}
+ 
+ 	sunxi_ehci = pdev->dev.platform_data;
+ 	if (sunxi_ehci == NULL) {
