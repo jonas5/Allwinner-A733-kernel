@@ -1567,6 +1567,257 @@ ui_ramlog_size_menu() {
     fi
 }
 
+# ------------------------------------------------------------------------------
+# Pstore Kernel Panic Recovery, Archive, Sanitization & Opt-in Upload
+# ------------------------------------------------------------------------------
+PSTORE_DIR="/sys/fs/pstore"
+CRASH_BASE_DIR="/var/lib/a733-crash"
+CRASH_ARCHIVE_DIR="${CRASH_BASE_DIR}/archive"
+CRASH_PKG_DIR="${CRASH_BASE_DIR}/packages"
+
+pstore_sanitize_stream() {
+    sed -E \
+        -e 's/([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}/<REDACTED_MAC>/g' \
+        -e 's/\b([0-9]{1,3}\.){3}[0-9]{1,3}\b/<REDACTED_IP>/g' \
+        -e 's/((PrivateKey|PresharedKey|psk|password|passwd|secret|token|payment_id)[[:space:]]*[:=][[:space:]]*)[^[:space:]]+/\1<REDACTED_SECRET>/Ig' \
+        -e 's/\b[0-9a-fA-F]{32}\b/<REDACTED_HEX32>/g'
+}
+
+pstore_has_records() {
+    [ -d "$PSTORE_DIR" ] && [ -n "$(find "$PSTORE_DIR" -maxdepth 1 -type f 2>/dev/null | head -n 1)" ]
+}
+
+pstore_recover_and_package() {
+    if ! pstore_has_records; then
+        echo "No crash records found in ${PSTORE_DIR}."
+        return 1
+    fi
+
+    local crash_id
+    crash_id="$(date -u +%Y%m%d-%H%M%SZ)"
+    local arch_dir="${CRASH_ARCHIVE_DIR}/${crash_id}"
+    local stage_dir
+    stage_dir="$(mktemp -d "${TMP_BASE}/a733_crash_XXXXXX")"
+    mkdir -p "$arch_dir" "$CRASH_PKG_DIR"
+
+    local board_model kernel_ver
+    board_model=$(tr -d '\0' < /proc/device-tree/model 2>/dev/null || hostname)
+    kernel_ver=$(uname -r)
+
+    {
+        echo "crash_id=${crash_id}"
+        echo "timestamp_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "board=${board_model}"
+        echo "kernel=${kernel_ver}"
+        echo "cmdline=$(cat /proc/cmdline 2>/dev/null || true)"
+    } > "${arch_dir}/metadata.txt"
+
+    local f base copied=0
+    for f in "${PSTORE_DIR}"/*; do
+        [ -f "$f" ] || continue
+        base="$(basename "$f")"
+        if cp -f "$f" "${arch_dir}/${base}" && [ -s "${arch_dir}/${base}" ]; then
+            copied=$((copied + 1))
+        fi
+    done
+
+    if [ "$copied" -eq 0 ]; then
+        rm -rf "$stage_dir"
+        echo "Failed to copy any non-empty records from ${PSTORE_DIR}." >&2
+        return 1
+    fi
+
+    # Clear consumed pstore entries only after verified local archive
+    for f in "${PSTORE_DIR}"/*; do
+        [ -f "$f" ] || continue
+        base="$(basename "$f")"
+        [ -s "${arch_dir}/${base}" ] && rm -f "$f" 2>/dev/null || true
+    done
+
+    # Build sanitized diagnostic bundle
+    {
+        echo "=== A733 Sanitized Crash Summary ==="
+        echo "Crash ID : ${crash_id}"
+        echo "Board    : ${board_model}"
+        echo "Kernel   : $(uname -a)"
+        echo "Uptime   : $(uptime 2>/dev/null || true)"
+        echo ""
+        echo "=== Memory & Storage ==="
+        free -h 2>/dev/null || true
+        df -h / /boot /var/log 2>/dev/null || true
+    } | pstore_sanitize_stream > "${stage_dir}/summary.txt"
+
+    local preview_file="${CRASH_PKG_DIR}/${crash_id}-preview.txt"
+    cp -f "${stage_dir}/summary.txt" "$preview_file"
+
+    for f in "${arch_dir}"/*; do
+        [ -f "$f" ] || continue
+        base="$(basename "$f")"
+        [ "$base" = "metadata.txt" ] && continue
+        pstore_sanitize_stream < "$f" > "${stage_dir}/${base}-sanitized.txt"
+        {
+            echo ""
+            echo "=== ${base} (sanitized) ==="
+            cat "${stage_dir}/${base}-sanitized.txt"
+        } >> "$preview_file"
+    done
+
+    local pkg_path="${CRASH_PKG_DIR}/${crash_id}-sanitized.tar.gz"
+    tar -czf "$pkg_path" -C "$stage_dir" .
+    rm -rf "$stage_dir"
+
+    echo "Recovered ${copied} pstore record(s)."
+    echo "Raw archive       : ${arch_dir}"
+    echo "Sanitized package : ${pkg_path}"
+    echo "Inspection preview: ${preview_file}"
+    echo "$crash_id" > "${CRASH_BASE_DIR}/latest_id"
+    return 0
+}
+
+pstore_list_archives() {
+    mkdir -p "$CRASH_PKG_DIR"
+    local found=0 p cid status
+    for p in "${CRASH_PKG_DIR}"/*-sanitized.tar.gz; do
+        [ -f "$p" ] || continue
+        found=1
+        cid="$(basename "$p" -sanitized.tar.gz)"
+        status="pending"
+        [ -f "${CRASH_PKG_DIR}/${cid}.uploaded" ] && status="uploaded"
+        echo "${cid}  [${status}]  ${p}"
+    done
+    [ "$found" -eq 1 ] || echo "No archived crash packages in ${CRASH_PKG_DIR}."
+}
+
+pstore_inspect_package() {
+    local cid="$1"
+    local preview_file="${CRASH_PKG_DIR}/${cid}-preview.txt"
+    if [ ! -f "$preview_file" ]; then
+        echo "Sanitized preview not found for crash ID: ${cid}" >&2
+        return 1
+    fi
+    if [ "$NON_INTERACTIVE" -eq 1 ] || [ "$UI_TOOL" = "text" ]; then
+        cat "$preview_file"
+    else
+        calc_dimensions
+        $UI_TOOL --title "Sanitized Crash Preview (${cid})" --textbox "$preview_file" "$WT_HEIGHT" "$WT_WIDTH"
+    fi
+}
+
+pstore_upload_package() {
+    local cid="$1"
+    local auto_yes="${2:-0}"
+    local pkg_path="${CRASH_PKG_DIR}/${cid}-sanitized.tar.gz"
+    if [ ! -f "$pkg_path" ]; then
+        echo "Sanitized package not found: ${pkg_path}" >&2
+        return 1
+    fi
+
+    if [ "$auto_yes" -ne 1 ]; then
+        if [ "$NON_INTERACTIVE" -eq 1 ]; then
+            echo "Upload aborted: explicit authorization required (--yes)." >&2
+            return 1
+        fi
+        if [ "$UI_TOOL" = "text" ]; then
+            read -r -p "Authorize upload of sanitized package ${cid} to community crash endpoint? [y/N]: " ans
+            [[ "$ans" =~ ^[Yy]$ ]] || { echo "Upload cancelled."; return 1; }
+        else
+            $UI_TOOL --title "Authorize Crash Report Upload"                 --yesno "Upload sanitized crash package (${cid})?\n\nFile: ${pkg_path}\nNo raw unredacted logs will be sent." 11 72 || return 1
+        fi
+    fi
+
+    local backend
+    backend=$(detect_backend_url)
+    if ! curl -fsS --connect-timeout 3 --max-time 5 "${backend}/api/v1/health" >/dev/null 2>&1; then
+        echo "Backend unreachable (${backend}). Package remains archived locally at ${pkg_path} for later upload." >&2
+        return 1
+    fi
+
+    local board_model http_code resp_file
+    board_model=$(tr -d '\0' < /proc/device-tree/model 2>/dev/null || hostname)
+    resp_file="$(mktemp "${TMP_BASE}/a733_crash_resp_XXXXXX")"
+    http_code=$(curl -sS -w "%{http_code}" -o "$resp_file" -X POST "${backend}/api/v1/crash-report"         -F "file=@${pkg_path}"         -F "crash_id=${cid}"         -F "board=${board_model}"         -F "kernel=$(uname -r)"         -F "tier=community" 2>/dev/null || echo "000")
+
+    if [ "$http_code" -ge 200 ] && [ "$http_code" -lt 300 ]; then
+        date -u +%Y-%m-%dT%H:%M:%SZ > "${CRASH_PKG_DIR}/${cid}.uploaded"
+        echo "Crash report ${cid} uploaded (HTTP ${http_code})."
+        rm -f "$resp_file"
+        return 0
+    else
+        echo "Upload failed (HTTP ${http_code}). Package kept locally at ${pkg_path}." >&2
+        rm -f "$resp_file"
+        return 1
+    fi
+}
+
+ui_pstore_menu() {
+    while :; do
+        calc_dimensions
+        local pstore_count=0
+        if [ -d "$PSTORE_DIR" ]; then
+            pstore_count=$(find "$PSTORE_DIR" -maxdepth 1 -type f 2>/dev/null | wc -l)
+        fi
+        local choice
+        choice=$($UI_TOOL --title "Crash & Pstore Diagnostics"             --menu "Pending /sys/fs/pstore records: ${pstore_count}\nArchive: ${CRASH_BASE_DIR}\nSelect an action:"             "$WT_HEIGHT" "$WT_WIDTH" "$WT_MENU_HEIGHT"             "1" "Recover, Archive & Sanitize Crash from /sys/fs/pstore"             "2" "Inspect & Upload Archived Crash Reports"             "3" "Show /sys/fs/pstore Kernel Support Status"             "0" "Back to Main Menu"             3>&1 1>&2 2>&3) || break
+
+        case "$choice" in
+            1)
+                if pstore_recover_and_package >/tmp/a733_pstore_out.txt 2>&1; then
+                    local cid
+                    cid=$(cat "${CRASH_BASE_DIR}/latest_id" 2>/dev/null || true)
+                    $UI_TOOL --title "Crash Archived & Sanitized" --textbox /tmp/a733_pstore_out.txt 14 74
+                    if [ -n "$cid" ]; then
+                        pstore_inspect_package "$cid" || true
+                        if $UI_TOOL --title "Optional Crash Upload" --yesno "Would you like to authorize uploading sanitized crash package ${cid} now?\n\n(You can also upload later from option 2 if offline.)" 11 72; then
+                            pstore_upload_package "$cid" 1 >/tmp/a733_pstore_up.txt 2>&1 || true
+                            $UI_TOOL --title "Upload Result" --textbox /tmp/a733_pstore_up.txt 10 72
+                            rm -f /tmp/a733_pstore_up.txt
+                        fi
+                    fi
+                else
+                    $UI_TOOL --title "Pstore Recovery" --textbox /tmp/a733_pstore_out.txt 10 68
+                fi
+                rm -f /tmp/a733_pstore_out.txt
+                ;;
+            2)
+                local items=() p cid st
+                for p in "${CRASH_PKG_DIR}"/*-sanitized.tar.gz; do
+                    [ -f "$p" ] || continue
+                    cid="$(basename "$p" -sanitized.tar.gz)"
+                    st="pending"
+                    [ -f "${CRASH_PKG_DIR}/${cid}.uploaded" ] && st="uploaded"
+                    items+=("$cid" "Status: ${st}")
+                done
+                if [ ${#items[@]} -eq 0 ]; then
+                    $UI_TOOL --title "No Archived Reports" --msgbox "No sanitized crash packages found in ${CRASH_PKG_DIR}." 8 66
+                else
+                    local sel_id
+                    sel_id=$($UI_TOOL --title "Archived Crash Reports" --menu "Select a crash ID to inspect or upload:" "$WT_HEIGHT" "$WT_WIDTH" "$WT_MENU_HEIGHT" "${items[@]}" 3>&1 1>&2 2>&3) || continue
+                    pstore_inspect_package "$sel_id" || true
+                    if $UI_TOOL --title "Authorize Upload" --yesno "Authorize upload of sanitized crash package ${sel_id}?" 9 64; then
+                        pstore_upload_package "$sel_id" 1 >/tmp/a733_pstore_up.txt 2>&1 || true
+                        $UI_TOOL --title "Upload Result" --textbox /tmp/a733_pstore_up.txt 10 72
+                        rm -f /tmp/a733_pstore_up.txt
+                    fi
+                fi
+                ;;
+            3)
+                local tmp_st
+                tmp_st=$(mktemp "${TMP_BASE}/a733_pstore_st_XXXXXX")
+                {
+                    echo "=== /sys/fs/pstore ==="
+                    ls -la "$PSTORE_DIR" 2>/dev/null || echo "(not mounted)"
+                    echo ""
+                    echo "=== Archived Crash Packages ==="
+                    pstore_list_archives
+                } > "$tmp_st"
+                $UI_TOOL --title "Pstore Status" --textbox "$tmp_st" "$WT_HEIGHT" "$WT_WIDTH"
+                rm -f "$tmp_st"
+                ;;
+            0) break ;;
+        esac
+    done
+}
+
 ui_gpu_memory_menu() {
     calc_dimensions
     local cur_cma
@@ -2614,6 +2865,7 @@ ui_main_menu() {
             echo "  8) Install SD to NVMe (EDK2)"
             echo "  9) Upgrade Kernel (GitHub Releases)"
             echo "  10) RAM Log Size (/var/log: ${cur_ramlog})"
+            echo "  11) Crash & Pstore Diagnostics"
             echo "  0) Exit"
             read -r -p "Select [0-5]: " choice
         else
@@ -2630,6 +2882,7 @@ ui_main_menu() {
                 "8" "Install SD to NVMe        (Copy OS & Flash SPI-NOR)" \
                 "9" "Upgrade Kernel            (Select from GitHub Releases)" \
                 "10" "RAM Log Size (/var/log)  (${cur_ramlog})" \
+                "11" "Crash & Pstore Diagnostics (Recover / Inspect / Upload)" \
                 "0" "Exit a733-config" \
                 3>&1 1>&2 2>&3) || break
         fi
@@ -2645,6 +2898,7 @@ ui_main_menu() {
             8) ui_install_sd_to_nvme ;;
             9) ui_kernel_upgrade_menu ;;
             10) ui_ramlog_size_menu ;;
+            11) ui_pstore_menu ;;
             0) break ;;
             *) break ;;
         esac
@@ -2677,6 +2931,11 @@ Non-Interactive / Automation Options:
       --gpu-mem-status        Show current extlinux.conf GPU/CMA memory size (alias: --cma-status)
       --ramlog-size <size>    Set /var/log a733-ramlog tmpfs size (e.g. 128M, 256M, 512M)
       --ramlog-status         Show current /var/log RAM log size
+      --pstore-recover        Recover, archive, and sanitize /sys/fs/pstore crashes
+      --pstore-list           List archived sanitized crash packages
+      --pstore-inspect <id>   Inspect sanitized crash preview for <id>
+      --pstore-upload <id>    Upload sanitized package <id> (requires --yes in CLI)
+      --yes                   Explicitly authorize --pstore-upload in CLI mode
       --loglevel <level>      Set extlinux.conf kernel loglevel: 8 (debug), 7 (high), 6 (medium),
                               5 (low), 4 (minimal), 1 (silent), 0 (off)
       --loglevel-status       Show current extlinux.conf kernel loglevel
@@ -2743,6 +3002,11 @@ CLI_GPU_MEM=""
 DO_GPU_MEM_STATUS=0
 CLI_RAMLOG_SIZE=""
 DO_RAMLOG_STATUS=0
+DO_PSTORE_RECOVER=0
+DO_PSTORE_LIST=0
+CLI_PSTORE_INSPECT=""
+CLI_PSTORE_UPLOAD=""
+CLI_PSTORE_YES=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -2827,6 +3091,30 @@ while [ $# -gt 0 ]; do
             CLI_RAMLOG_SIZE="$2"
             NON_INTERACTIVE=1
             shift 2
+            ;;
+        --pstore-recover)
+            DO_PSTORE_RECOVER=1
+            NON_INTERACTIVE=1
+            shift
+            ;;
+        --pstore-list)
+            DO_PSTORE_LIST=1
+            NON_INTERACTIVE=1
+            shift
+            ;;
+        --pstore-inspect)
+            CLI_PSTORE_INSPECT="$2"
+            NON_INTERACTIVE=1
+            shift 2
+            ;;
+        --pstore-upload)
+            CLI_PSTORE_UPLOAD="$2"
+            NON_INTERACTIVE=1
+            shift 2
+            ;;
+        --yes)
+            CLI_PSTORE_YES=1
+            shift
             ;;
         --ramlog-status)
             DO_RAMLOG_STATUS=1
@@ -2978,6 +3266,24 @@ fi
 # Handle --ramlog-size
 if [ -n "$CLI_RAMLOG_SIZE" ]; then
     set_ramlog_size "$CLI_RAMLOG_SIZE"
+    exit $?
+fi
+
+# Handle --pstore-recover / --pstore-list / --pstore-inspect / --pstore-upload
+if [ "$DO_PSTORE_RECOVER" -eq 1 ]; then
+    pstore_recover_and_package
+    exit $?
+fi
+if [ "$DO_PSTORE_LIST" -eq 1 ]; then
+    pstore_list_archives
+    exit 0
+fi
+if [ -n "$CLI_PSTORE_INSPECT" ]; then
+    pstore_inspect_package "$CLI_PSTORE_INSPECT"
+    exit $?
+fi
+if [ -n "$CLI_PSTORE_UPLOAD" ]; then
+    pstore_upload_package "$CLI_PSTORE_UPLOAD" "$CLI_PSTORE_YES"
     exit $?
 fi
 
