@@ -1,5 +1,5 @@
 diff --git a/.gitignore b/.gitignore
-index c02611f..43c764b 100644
+index 485ea85..b719a7e 100644
 --- a/.gitignore
 +++ b/.gitignore
 @@ -28,6 +28,7 @@ mkimage.sh
@@ -10,7 +10,7 @@ index c02611f..43c764b 100644
  !external/config/kernel
  !external/packages/bsp/common/etc/kernel
  !external/packages/bsp/rk3588/etc/kernel
-@@ -61,3 +62,16 @@ external/cache/sources/arm-trusted-firmware-sunxi-mainline
+@@ -63,3 +64,16 @@ external/cache/sources/arm-trusted-firmware-sunxi-mainline
  external/cache/debs/arm64/balenaEtcher-1.7.9+5945ab1f-arm64.AppImage
  external/cache/debs/arm64/balena-etcher-electron_1.7.9+5945ab1f_arm64.deb
  external/packages/bsp/overlays_cix/opt/make_bios_image/bios_flash/bios*.bin
@@ -49,7 +49,7 @@ index 3674a3b..b3e18c2 100755
 -REVISION="1.1.0"
 +REVISION="1.2.0"
 diff --git a/external/config/sources/families/sun60iw2.conf b/external/config/sources/families/sun60iw2.conf
-index 8a88ba9..98987fb 100644
+index 8a88ba9..c29f611 100644
 --- a/external/config/sources/families/sun60iw2.conf
 +++ b/external/config/sources/families/sun60iw2.conf
 @@ -52,8 +52,84 @@ case $BRANCH in
@@ -171,10 +171,10 @@ index 8a88ba9..98987fb 100644
  		local BIN_PATH="${EXTER}/packages/pack-uboot/${BOARDFAMILY}/bin"
  		rm dts/*.dts sys_config ${BOARD}-u-boot-current.dtb -r 
 diff --git a/scripts/compilation.sh b/scripts/compilation.sh
-index 59c4f9c..7e6a617 100755
+index a900fa0..8f69aee 100755
 --- a/scripts/compilation.sh
 +++ b/scripts/compilation.sh
-@@ -493,6 +493,7 @@ CUSTOM_KERNEL_CONFIG
+@@ -545,6 +545,7 @@ CUSTOM_KERNEL_CONFIG
  	echo -e "\n\t== kernel ==\n" >> "${DEST}"/${LOG_SUBPATH}/compilation.log
  	eval CCACHE_BASEDIR="$(pwd)" env PATH="${toolchain}:${PATH}" \
  		'make $CTHREADS ARCH=$ARCHITECTURE \
@@ -182,7 +182,7 @@ index 59c4f9c..7e6a617 100755
  		CROSS_COMPILE="$CCACHE $KERNEL_COMPILER" \
  		$SRC_LOADADDR \
  		LOCALVERSION="-$LINUXFAMILY" \
-@@ -525,7 +526,7 @@ CUSTOM_KERNEL_CONFIG
+@@ -617,7 +618,7 @@ CUSTOM_KERNEL_CONFIG
  	#	make -C modules/gpu LICHEE_MOD_DIR=${SRC}/.tmp/gpu_modules_${LINUXFAMILY} LICHEE_KDIR=${kerneldir} CROSS_COMPILE=$toolchain/$KERNEL_COMPILER ARCH=$ARCHITECTURE
  	#fi
  
@@ -191,7 +191,7 @@ index 59c4f9c..7e6a617 100755
  		make -C bsp/modules/gpu LICHEE_TOOLCHAIN_PATH=$toolchain LICHEE_CROSS_COMPILER=$KERNEL_COMPILER LICHEE_PLATFORM=linux LICHEE_MOD_DIR=${SRC}/.tmp/gpu_modules_${LINUXFAMILY} LICHEE_KERN_DIR=${kerneldir} CROSS_COMPILE=$toolchain/$KERNEL_COMPILER ARCH=$ARCHITECTURE
  		make -C bsp/modules/gpu modules_install LICHEE_TOOLCHAIN_PATH=$toolchain LICHEE_CROSS_COMPILER=$KERNEL_COMPILER LICHEE_PLATFORM=linux LICHEE_MOD_DIR=${SRC}/.tmp/gpu_modules_${LINUXFAMILY} LICHEE_KERN_DIR=${kerneldir} CROSS_COMPILE=$toolchain/$KERNEL_COMPILER ARCH=$ARCHITECTURE
  	fi
-@@ -544,6 +545,7 @@ CUSTOM_KERNEL_CONFIG
+@@ -637,6 +638,7 @@ CUSTOM_KERNEL_CONFIG
  		ARCH=$ARCHITECTURE \
  		DEBFULLNAME="$MAINTAINER" \
  		DEBEMAIL="$MAINTAINERMAIL" \
@@ -199,7 +199,7 @@ index 59c4f9c..7e6a617 100755
  		CROSS_COMPILE="$CCACHE $KERNEL_COMPILER" 2>>$DEST/${LOG_SUBPATH}/compilation.log' \
  		${PROGRESS_LOG_TO_FILE:+' | tee -a $DEST/${LOG_SUBPATH}/compilation.log'} \
  		${OUTPUT_DIALOG:+' | dialog --backtitle "$backtitle" --progressbox "Creating kernel packages..." $TTY_Y $TTY_X'} \
-@@ -555,6 +557,18 @@ CUSTOM_KERNEL_CONFIG
+@@ -649,6 +651,18 @@ CUSTOM_KERNEL_CONFIG
  
  	rsync --remove-source-files -rq ./*.deb "${DEB_STORAGE}/" || exit_with_error "Failed moving kernel DEBs"
  
@@ -219,7 +219,7 @@ index 59c4f9c..7e6a617 100755
  
  	# store git hash to the file and create a change log
 diff --git a/scripts/general.sh b/scripts/general.sh
-index b6df344..db16d1a 100755
+index 14cfde9..81d27cf 100755
 --- a/scripts/general.sh
 +++ b/scripts/general.sh
 @@ -1475,7 +1475,7 @@ prepare_host()
@@ -231,7 +231,8 @@ index b6df344..db16d1a 100755
  		if [[ $NO_HOST_RELEASE_CHECK == yes ]]; then
  			display_alert "You are running on an unsupported system" "${HOSTRELEASE:-(unknown)}" "wrn"
  			display_alert "Do not report any errors, warnings or other issues encountered beyond this point" "" "wrn"
-@@ -1546,5 +1546,14 @@ prepare_host()
+@@ -1575,6 +1575,15 @@ prepare_host()
+ 			# download external Linaro compiler and missing special dependencies since they are needed for certain sources
  
  		case ${BOARDFAMILY} in
 +			sun60iw2)
@@ -243,10 +244,10 @@ index b6df344..db16d1a 100755
 +				"gcc-arm-11.2-2022.02-x86_64-aarch64-none-linux-gnu.tar.xz"
 +				)
 +			;;
- 			*)
+ 			cix)
  			local toolchains=(
  				"arm-gnu-toolchain-12.3.rel1-x86_64-aarch64-none-linux-gnu.tar.xz"
-@@ -1784,7 +1793,7 @@ download_and_verify()
+@@ -1799,7 +1808,7 @@ download_and_verify()
  	if [[ ! -f "${localdir}/${filename}.complete" ]]; then
  		if [[ ! `timeout 10 curl --head --fail --silent ${server}${remotedir}/${filename} 2>&1 >/dev/null` ]]; then
  			display_alert "downloading using http(s) network" "$filename"
