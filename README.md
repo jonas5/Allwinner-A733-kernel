@@ -146,10 +146,11 @@ See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for full copyright notice
 ---
 
 > [!IMPORTANT]
-> ## Intended Use & Acceptable Use Policy (Non-Commercial / No Military or UAV Use)
+> ## Intended Use, Safety-Critical & Commercial Policy
 >
-> - **Desktop & General SBC Scope:** This project, its prebuilt OS images, and its kernel configurations are developed strictly for **personal, educational, research, and non-commercial desktop/server SBC evaluation** (GNSS/GPS, CAN bus, IMU, and real-time `PREEMPT_RT` flight-control subsystems are intentionally omitted).
-> - **No Military, Weapons, or UAV Use:** Original project scripts, board configurations, documentation, and prebuilt release images are **not authorized for commercial redistribution, military/defense applications, weapons systems, or unmanned aerial vehicle (UAV / drone) integration**.
+> - **Community & Feasibility Scope:** This project, its prebuilt OS images, and its kernel configurations are developed for **personal, educational, research, and initial hardware feasibility evaluation** on desktop/general SBCs (GNSS/GPS, CAN bus, IMU, and real-time `PREEMPT_RT` flight-control subsystems are intentionally omitted).
+> - **Commercial & Industrial Integration:** Commercial redistribution, OEM/ODM product integration, or custom SoM/industrial BSP engineering beyond initial feasibility evaluation requires a **separate commercial/engineering agreement**. Hardware vendors interested in bring-up evaluation or engineering collaboration are welcome to reach out.
+> - **No Safety-Critical, Military, or UAV Use:** These experimental builds are **not certified, not fault-tolerant, and not authorized** for **medical/life-support devices, railway transport/signaling, aviation/aerospace, nuclear/critical infrastructure, military/defense applications, weapons systems, or unmanned aerial vehicle (UAV / drone) integration**.
 > - **Upstream Open-Source Licenses:** Linux kernel patches, U-Boot, and third-party GPL/MIT/BSD components remain licensed under their respective upstream open-source licenses (see [LICENSE](LICENSE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)).
 
 > [!WARNING]
