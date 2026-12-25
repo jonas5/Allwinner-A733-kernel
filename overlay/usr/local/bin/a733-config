@@ -2837,15 +2837,51 @@ ui_kernel_upgrade_menu() {
     done
 }
 
+ui_updates_menu() {
+    while :; do
+        calc_dimensions
+        local cur_kver choice
+        cur_kver=$(detect_kernel)
+        if [ "$UI_TOOL" = "text" ]; then
+            echo "======================================================================"
+            echo "  Updates (Kernel: ${cur_kver})"
+            echo "======================================================================"
+            echo "  1) Upgrade Kernel (GitHub Releases)"
+            echo "  2) Update a733-config (Latest from GitHub)"
+            echo "  3) Re-compile / Upgrade Drivers for Kernel"
+            echo "  0) Back to Main Menu"
+            read -r -p "Select [0-3]: " choice
+        else
+            choice=$($UI_TOOL --title "Updates" \
+                --menu "Running Kernel: ${cur_kver}\nSelect an update action:" \
+                "$WT_HEIGHT" "$WT_WIDTH" "$WT_MENU_HEIGHT" \
+                "1" "Upgrade Kernel            (Select from GitHub Releases)" \
+                "2" "Update a733-config        (Download latest from GitHub)" \
+                "3" "Upgrade / Recompile Drivers for Kernel" \
+                "0" "Back to Main Menu" \
+                3>&1 1>&2 2>&3) || break
+        fi
+
+        case "$choice" in
+            1) ui_kernel_upgrade_menu ;;
+            2) update_self_a733_config ;;
+            3) ui_recompile_kernel_menu ;;
+            0) break ;;
+            *) break ;;
+        esac
+    done
+}
+
 ui_main_menu() {
     while :; do
         calc_dimensions
-        local board_model cur_kver cur_gpu cur_cma cur_lvl
+        local board_model cur_kver cur_gpu cur_cma cur_lvl cur_ramlog
         board_model=$(detect_board_model)
         cur_kver=$(detect_kernel)
         cur_gpu=$(detect_active_gpu_profile)
         cur_cma=$(detect_extlinux_cma)
         cur_lvl=$(detect_extlinux_loglevel)
+        cur_ramlog=$(detect_ramlog_size)
 
         local title="${board_model} Setup (a733-config)"
         local menu_desc="Board: ${board_model} | Kernel: ${cur_kver}\nGPU: ${cur_gpu} | CMA: ${cur_cma} | Loglevel: ${cur_lvl}\n\nSelect a configuration option:"
@@ -2861,13 +2897,12 @@ ui_main_menu() {
             echo "  4) System Diagnostics & Driver Status"
             echo "  5) Driver Modules & Backend (Advanced)"
             echo "  6) Hardware (UART / I2C / SPI / PWM)"
-            echo "  7) Update a733-config (from GitHub)"
+            echo "  7) Updates (Kernel / a733-config / Drivers)"
             echo "  8) Install SD to NVMe (EDK2)"
-            echo "  9) Upgrade Kernel (GitHub Releases)"
-            echo "  10) RAM Log Size (/var/log: ${cur_ramlog})"
-            echo "  11) Crash & Pstore Diagnostics"
+            echo "  9) RAM Log Size (/var/log: ${cur_ramlog})"
+            echo "  10) Crash & Pstore Diagnostics"
             echo "  0) Exit"
-            read -r -p "Select [0-5]: " choice
+            read -r -p "Select [0-10]: " choice
         else
             local choice
             choice=$($UI_TOOL --title "$title" \
@@ -2878,11 +2913,10 @@ ui_main_menu() {
                 "4" "System Diagnostics & Installed Driver Status" \
                 "5" "Driver Modules & Backend  (AIC8800 / PowerVR / Offline)" \
                 "6" "Hardware Devices          (UART / I2C / SPI / PWM)" \
-                "7" "Update a733-config        (Download latest from GitHub)" \
+                "7" "Updates                   (Kernel / a733-config / Drivers)" \
                 "8" "Install SD to NVMe        (Copy OS & Flash SPI-NOR)" \
-                "9" "Upgrade Kernel            (Select from GitHub Releases)" \
-                "10" "RAM Log Size (/var/log)  (${cur_ramlog})" \
-                "11" "Crash & Pstore Diagnostics (Recover / Inspect / Upload)" \
+                "9" "RAM Log Size (/var/log)   (${cur_ramlog})" \
+                "10" "Crash & Pstore Diagnostics (Recover / Inspect / Upload)" \
                 "0" "Exit a733-config" \
                 3>&1 1>&2 2>&3) || break
         fi
@@ -2894,11 +2928,10 @@ ui_main_menu() {
             4) ui_diagnostics_screen ;;
             5) ui_advanced_menu ;;
             6) ui_hardware_menu ;;
-            7) update_self_a733_config ;;
+            7) ui_updates_menu ;;
             8) ui_install_sd_to_nvme ;;
-            9) ui_kernel_upgrade_menu ;;
-            10) ui_ramlog_size_menu ;;
-            11) ui_pstore_menu ;;
+            9) ui_ramlog_size_menu ;;
+            10) ui_pstore_menu ;;
             0) break ;;
             *) break ;;
         esac
