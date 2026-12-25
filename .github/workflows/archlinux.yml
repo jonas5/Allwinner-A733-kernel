@@ -143,7 +143,7 @@ jobs:
 
       - name: Build Latest Linux 6.18 Kernel, Modules & Boot0/TOC1
         run: |
-          git -C orangepi-build apply ../patch/orangepi-build.patch || true
+          git -C orangepi-build apply ../patch/orangepi-build.patch
           rm -rf orangepi-build/external/patch/kernel/sun60iw2-next orangepi-build/external/patch/kernel/sun60iw2-next-bsp
           mkdir -p orangepi-build/external/patch/kernel/sun60iw2-next orangepi-build/external/patch/kernel/sun60iw2-next-bsp
           cp -f boards/${{ steps.boardcfg.outputs.dir }}/patches/kernel/*.patch orangepi-build/external/patch/kernel/sun60iw2-next/

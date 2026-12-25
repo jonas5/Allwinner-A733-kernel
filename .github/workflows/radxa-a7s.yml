@@ -105,7 +105,7 @@ jobs:
 
       - name: Build Radxa Cubie A7S Linux 6.18 Image
         run: |
-          git -C orangepi-build apply ../patch/orangepi-build.patch || true
+          git -C orangepi-build apply ../patch/orangepi-build.patch
           sed -i '/^xfce-polkit$/d' orangepi-build/external/config/desktop/noble/environments/xfce/config_base/packages || true
           rm -rf orangepi-build/external/patch/kernel/sun60iw2-next orangepi-build/external/patch/kernel/sun60iw2-next-bsp
           mkdir -p orangepi-build/external/patch/kernel/sun60iw2-next orangepi-build/external/patch/kernel/sun60iw2-next-bsp
