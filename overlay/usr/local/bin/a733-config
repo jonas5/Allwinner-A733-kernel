@@ -2837,6 +2837,39 @@ ui_kernel_upgrade_menu() {
     done
 }
 
+ui_gpu_menu() {
+    while :; do
+        calc_dimensions
+        local cur_gpu cur_cma choice
+        cur_gpu=$(detect_active_gpu_profile)
+        cur_cma=$(detect_extlinux_cma)
+        if [ "$UI_TOOL" = "text" ]; then
+            echo "======================================================================"
+            echo "  GPU & Display (Driver: ${cur_gpu} | CMA: ${cur_cma})"
+            echo "======================================================================"
+            echo "  1) GPU / Mesa Userspace Driver (${cur_gpu})"
+            echo "  2) GPU / CMA Memory Size       (${cur_cma})"
+            echo "  0) Back to Main Menu"
+            read -r -p "Select [0-2]: " choice
+        else
+            choice=$($UI_TOOL --title "GPU & Display" \
+                --menu "Active GPU: ${cur_gpu} | CMA Memory: ${cur_cma}\nSelect a graphics configuration option:" \
+                "$WT_HEIGHT" "$WT_WIDTH" "$WT_MENU_HEIGHT" \
+                "1" "GPU / Mesa Driver         (${cur_gpu})" \
+                "2" "GPU / CMA Memory Size     (${cur_cma})" \
+                "0" "Back to Main Menu" \
+                3>&1 1>&2 2>&3) || break
+        fi
+
+        case "$choice" in
+            1) ui_gpu_driver_menu ;;
+            2) ui_gpu_memory_menu ;;
+            0) break ;;
+            *) break ;;
+        esac
+    done
+}
+
 ui_updates_menu() {
     while :; do
         calc_dimensions
@@ -2891,47 +2924,44 @@ ui_main_menu() {
             echo "  $title"
             echo "  GPU: $cur_gpu | CMA: $cur_cma | Loglevel: $cur_lvl"
             echo "======================================================================"
-            echo "  1) GPU / Mesa Userspace Driver"
-            echo "  2) GPU / CMA Memory Size (extlinux.conf)"
-            echo "  3) Boot Kernel Verbosity (extlinux.conf loglevel)"
-            echo "  4) System Diagnostics & Driver Status"
-            echo "  5) Driver Modules & Backend (Advanced)"
-            echo "  6) Hardware (UART / I2C / SPI / PWM)"
-            echo "  7) Updates (Kernel / a733-config / Drivers)"
-            echo "  8) Install SD to NVMe (EDK2)"
-            echo "  9) RAM Log Size (/var/log: ${cur_ramlog})"
-            echo "  10) Crash & Pstore Diagnostics"
+            echo "  1) GPU & Display (Driver / CMA Memory)"
+            echo "  2) Boot Kernel Verbosity (extlinux.conf loglevel)"
+            echo "  3) System Diagnostics & Driver Status"
+            echo "  4) Driver Modules & Backend (Advanced)"
+            echo "  5) Hardware (UART / I2C / SPI / PWM)"
+            echo "  6) Updates (Kernel / a733-config / Drivers)"
+            echo "  7) Install SD to NVMe (EDK2)"
+            echo "  8) RAM Log Size (/var/log: ${cur_ramlog})"
+            echo "  9) Crash & Pstore Diagnostics"
             echo "  0) Exit"
-            read -r -p "Select [0-10]: " choice
+            read -r -p "Select [0-9]: " choice
         else
             local choice
             choice=$($UI_TOOL --title "$title" \
                 --menu "$menu_desc" "$WT_HEIGHT" "$WT_WIDTH" "$WT_MENU_HEIGHT" \
-                "1" "GPU / Mesa Driver         (${cur_gpu})" \
-                "2" "GPU / CMA Memory Size     (${cur_cma})" \
-                "3" "Boot Kernel Verbosity     (loglevel=${cur_lvl})" \
-                "4" "System Diagnostics & Installed Driver Status" \
-                "5" "Driver Modules & Backend  (AIC8800 / PowerVR / Offline)" \
-                "6" "Hardware Devices          (UART / I2C / SPI / PWM)" \
-                "7" "Updates                   (Kernel / a733-config / Drivers)" \
-                "8" "Install SD to NVMe        (Copy OS & Flash SPI-NOR)" \
-                "9" "RAM Log Size (/var/log)   (${cur_ramlog})" \
-                "10" "Crash & Pstore Diagnostics (Recover / Inspect / Upload)" \
+                "1" "GPU & Display             (${cur_gpu}, ${cur_cma})" \
+                "2" "Boot Kernel Verbosity     (loglevel=${cur_lvl})" \
+                "3" "System Diagnostics & Installed Driver Status" \
+                "4" "Driver Modules & Backend  (AIC8800 / PowerVR / Offline)" \
+                "5" "Hardware Devices          (UART / I2C / SPI / PWM)" \
+                "6" "Updates                   (Kernel / a733-config / Drivers)" \
+                "7" "Install SD to NVMe        (Copy OS & Flash SPI-NOR)" \
+                "8" "RAM Log Size (/var/log)   (${cur_ramlog})" \
+                "9" "Crash & Pstore Diagnostics (Recover / Inspect / Upload)" \
                 "0" "Exit a733-config" \
                 3>&1 1>&2 2>&3) || break
         fi
 
         case "$choice" in
-            1) ui_gpu_driver_menu ;;
-            2) ui_gpu_memory_menu ;;
-            3) ui_loglevel_menu ;;
-            4) ui_diagnostics_screen ;;
-            5) ui_advanced_menu ;;
-            6) ui_hardware_menu ;;
-            7) ui_updates_menu ;;
-            8) ui_install_sd_to_nvme ;;
-            9) ui_ramlog_size_menu ;;
-            10) ui_pstore_menu ;;
+            1) ui_gpu_menu ;;
+            2) ui_loglevel_menu ;;
+            3) ui_diagnostics_screen ;;
+            4) ui_advanced_menu ;;
+            5) ui_hardware_menu ;;
+            6) ui_updates_menu ;;
+            7) ui_install_sd_to_nvme ;;
+            8) ui_ramlog_size_menu ;;
+            9) ui_pstore_menu ;;
             0) break ;;
             *) break ;;
         esac
