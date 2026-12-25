@@ -137,6 +137,13 @@ See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for full copyright notice
 
 ---
 
+> [!IMPORTANT]
+> ## Intended Use & Acceptable Use Policy (Non-Commercial / No Military or UAV Use)
+>
+> - **Desktop & General SBC Scope:** This project, its prebuilt OS images, and its kernel configurations are developed strictly for **personal, educational, research, and non-commercial desktop/server SBC evaluation** (GNSS/GPS, CAN bus, IMU, and real-time `PREEMPT_RT` flight-control subsystems are intentionally omitted).
+> - **No Military, Weapons, or UAV Use:** Original project scripts, board configurations, documentation, and prebuilt release images are **not authorized for commercial redistribution, military/defense applications, weapons systems, or unmanned aerial vehicle (UAV / drone) integration**.
+> - **Upstream Open-Source Licenses:** Linux kernel patches, U-Boot, and third-party GPL/MIT/BSD components remain licensed under their respective upstream open-source licenses (see [LICENSE](LICENSE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)).
+
 > [!WARNING]
 > ## Warranty & Liability Disclaimer
 >
