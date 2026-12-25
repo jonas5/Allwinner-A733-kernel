@@ -151,7 +151,7 @@ See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for full copyright notice
 
 This project provides experimental Linux kernel configurations, bootloader integrations, and operating-system images primarily intended for personal use, education, research, community development, and initial hardware feasibility evaluation.
 
-The publicly maintained configurations focus on general-purpose single-board computers. Specialized subsystems including GNSS/GPS, CAN-based industrial control, IMU integration, and `PREEMPT_RT` real-time control are outside the current development and validation scope unless explicitly documented otherwise.
+The publicly maintained configurations focus on general-purpose single-board computers. Safety-critical CAN-based control, GNSS/IMU navigation integration, and `PREEMPT_RT` flight-control functionality are outside the project's supported and validated scope. General-purpose upstream kernel drivers may be included for community and development purposes.
 
 ### Commercial & Industrial Engineering
 
