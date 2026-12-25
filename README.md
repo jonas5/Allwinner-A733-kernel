@@ -137,13 +137,50 @@ See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for full copyright notice
 
 ---
 
-> [!IMPORTANT]
-> ## Intended Use, Safety-Critical & Commercial Policy
->
-> - **Community & Feasibility Scope:** This project, its prebuilt OS images, and its kernel configurations are developed for **personal, educational, research, and initial hardware feasibility evaluation** on desktop/general SBCs (GNSS/GPS, CAN bus, IMU, and real-time `PREEMPT_RT` flight-control subsystems are intentionally omitted).
-> - **Commercial & Industrial Integration:** Commercial redistribution, OEM/ODM product integration, or custom SoM/industrial BSP engineering beyond initial feasibility evaluation requires a **separate commercial/engineering agreement**. Hardware vendors interested in bring-up evaluation or engineering collaboration are welcome to reach out.
-> - **No Safety-Critical, Military, or UAV Use:** These experimental builds are **not certified, not fault-tolerant, and not authorized** for **medical/life-support devices, railway transport/signaling, aviation/aerospace, nuclear/critical infrastructure, military/defense applications, weapons systems, or unmanned aerial vehicle (UAV / drone) integration**.
-> - **Upstream Open-Source Licenses:** Linux kernel patches, U-Boot, and third-party GPL/MIT/BSD components remain licensed under their respective upstream open-source licenses (see [LICENSE](LICENSE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)).
+## Intended Use, Safety-Critical Applications & Commercial Engineering
+
+### Community Development & Feasibility Scope
+
+This project provides experimental Linux kernel configurations, bootloader integrations, and operating-system images primarily intended for personal use, education, research, community development, and initial hardware feasibility evaluation.
+
+The publicly maintained configurations focus on general-purpose single-board computers. Specialized subsystems including GNSS/GPS, CAN-based industrial control, IMU integration, and `PREEMPT_RT` real-time control are outside the current development and validation scope unless explicitly documented otherwise.
+
+### Commercial & Industrial Engineering
+
+The project's publicly available source code remains governed by its respective open-source licenses, including all applicable rights concerning commercial use, modification, and redistribution.
+
+However, commercial deployment does **not** constitute an entitlement to engineering assistance, dedicated development, production validation, or ongoing maintenance from the project maintainer. The following services are available only through separately negotiated commercial engineering arrangements:
+
+- Customer-specific SoM and carrier-board enablement
+- OEM/ODM hardware integration and BSP customization
+- Dedicated kernel and firmware development
+- Industrial graphics and multimedia integration
+- Production qualification and regression testing
+- Security maintenance and long-term software support
+- Contractual support commitments and service-level agreements
+
+Hardware manufacturers and commercial integrators interested in technical evaluation or engineering collaboration are welcome to contact the maintainer.
+
+### Safety-Critical and High-Reliability Applications
+
+> [!CAUTION]
+> These experimental builds have **not** been developed, validated, or certified for safety-critical or high-reliability operation.
+
+The project does not provide safety assurance, certification, or engineering support for applications involving:
+
+- Medical or life-support equipment
+- Railway control and signaling
+- Aviation and aerospace systems
+- Nuclear facilities or critical infrastructure
+- Military or defense systems
+- Weapons systems
+- UAVs, drones, or autonomous flight-control systems
+
+These configurations must not be represented as certified, fault-tolerant, or suitable for safety-critical deployment. Any organization independently adapting the software for regulated applications is responsible for its own engineering validation, regulatory compliance, risk assessment, and applicable licensing obligations.
+
+### Upstream Open-Source Licensing
+
+Linux kernel components, U-Boot, and third-party GPL, MIT, BSD, and other licensed software retain their respective upstream licensing terms. Nothing in this policy modifies, supersedes, or restricts rights granted under those licenses. See [LICENSE](LICENSE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for further information.
 
 > [!WARNING]
 > ## Warranty & Liability Disclaimer
