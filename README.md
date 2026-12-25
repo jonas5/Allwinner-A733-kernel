@@ -1,9 +1,9 @@
-# Allwinner A733 (`sun60iw2`) Linux 7.4-rc6 Kernel, Mainline U-Boot & Image Builder (Testing Only)
+# Allwinner A733 (`sun60iw2`) Linux 7.4.0 Kernel, Mainline U-Boot & Image Builder (Testing Only)
 
 > [!WARNING]
-> **EXPERIMENTAL BRANCH — UNDER TESTING ONLY (`Linux 7.4-rc6`)**  
-> This `linux-7.4-wip` branch is an **active experimental port** targeting mainline `v7.4-rc6` and is **for testing only — not for production use**.  
-> - **Compiles on `v7.4-rc6`:** Kernel `Image`, `dtbs`, Allwinner BSP drivers (`sunxi-drm`, `clk`, `pinctrl`, `sound`, `usb`, `stmmac`), `dwmac-sun60iw2.ko`, `maxio.ko`, `sunxi_reboot_fix.ko`, `aic8800_btlpm`.  
+> **EXPERIMENTAL BRANCH — UNDER TESTING ONLY (`Linux 7.4.0`)**  
+> This `linux-7.4-wip` branch is an **active experimental port** targeting mainline `v7.4.0` and is **for testing only — not for production use**.  
+> - **Compiles on `v7.4.0`:** Kernel `Image`, `dtbs`, Allwinner BSP drivers (`sunxi-drm`, `clk`, `pinctrl`, `sound`, `usb`, `stmmac`), `dwmac-sun60iw2.ko`, `maxio.ko`, `sunxi_reboot_fix.ko`, `aic8800_btlpm`.  
 > - **Work in progress:** `aic8800_fdrv` (`cfg80211_ops` 7.4 port), kernel patch rebases (`cedrus`, `mmc`, `tcpci`), and physical board boot validation.  
 > - For stable, validated images and **Linux `6.18.67` LTS**, switch back to the **`main`** branch.
 
@@ -14,12 +14,12 @@
 [![Orange Pi 4 Pro](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/orangepi-4-pro.yml/badge.svg)](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/orangepi-4-pro.yml)
 [![Arch Linux ARM](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/archlinux.yml/badge.svg)](https://github.com/jonas5/Allwinner-A733-kernel/actions/workflows/archlinux.yml)
 
-Unified source tree and GitHub Actions CI builder for Allwinner A733 boards running **Linux 7.4-rc6 (`sun60iw2`)** with our custom **mainline U-Boot 2026.01-rc1 HDMI/eDP framebuffer bootloader** (`u-boot-mainline-framebuffer/`).
+Unified source tree and GitHub Actions CI builder for Allwinner A733 boards running **Linux 7.4.0 (`sun60iw2`)** with our custom **mainline U-Boot 2026.01-rc1 HDMI/eDP framebuffer bootloader** (`u-boot-mainline-framebuffer/`).
 
 ## 🦝 Allwinner A733 AI Assistant ([raccoon.ing/assistant](https://raccoon.ing/assistant))
 
 > **New — Members-Only Engineering Assistant:**  
-> Query **2,177+ verified Allwinner A733 (`sun60iw2`) bring-up logs**, Linux `7.4-rc6` kernel patches, U-Boot device trees, USB-C DisplayPort fixes, and board troubleshooting across **Radxa Cubie A7S**, **Radxa Cubie A7A**, **Banana Pi BPI-M8**, and **Orange Pi 4 Pro**.  
+> Query **2,177+ verified Allwinner A733 (`sun60iw2`) bring-up logs**, Linux `7.4.0` kernel patches, U-Boot device trees, USB-C DisplayPort fixes, and board troubleshooting across **Radxa Cubie A7S**, **Radxa Cubie A7A**, **Banana Pi BPI-M8**, and **Orange Pi 4 Pro**.  
 > Paid membership directly funds ongoing Allwinner A733 open-source Linux & driver engineering.
 >
 > - 🚀 **[Launch A733 AI Assistant](https://raccoon.ing/assistant)**
@@ -42,9 +42,9 @@ If this project saves you time or helps your A733 board run better, consider sup
 
 | Board | Status | Bootloader | Display Status | Wi-Fi / Storage / Memory | Releases |
 |---|---|---|---|---|---|
-| **Radxa Cubie A7A** | **Verified** *(7.4.0-rc6, `trixie minimal` + EDK2)* | Mainline U-Boot (`radxa-cubie-a7a_defconfig`) + EDK2 UEFI | Native HDMI (`boot.bmp` splash, `/dev/fb0`, Plymouth spinner, `tty1` autologin, quiet `tty2` console) | `AIC8800D80` USB Wi-Fi 6/BT, GbE, USB 3.0 port (`24a9:205a` 480M), clean `poweroff` (LEDs off), `25 MHz` MMC, 8 GiB LPDDR5 | [GitHub Releases](https://github.com/jonas5/Allwinner-A733-kernel/releases) |
-| **Radxa Cubie A7S** | **Verified** *(7.4.0-rc6, `trixie minimal`)* | Mainline U-Boot (`radxa-cubie-a7s_defconfig`) | **USB-C DisplayPort Alt Mode / HDMI confirmed working** (`lane_invert = <0 0 0 0>`, `combo0_get_phys_lane()` reverse fix, `TCON4` scanout) | `AIC8800D80` USB Wi-Fi 6/BT, Maxio GbE, PowerVR GPU, clean `poweroff` (LEDs off), `50 MHz` MMC, 4 GiB LPDDR5 | [GitHub Releases](https://github.com/jonas5/Allwinner-A733-kernel/releases) |
-| **Banana Pi BPI-M8** | **Verified** *(7.4.0-rc6)* | Mainline U-Boot (`bananapi-m8_defconfig`) | Native HDMI (`boot.bmp` splash, Plymouth framebuffer spinner, `tty2`/`tty1` split) | `AIC8800D80` SDIO (`4021000.mmc`, `aldo5`/`dldo4` rails, SDIO firmware), RTL8211F GbE, PowerVR GPU, `reboot` OK | [GitHub Releases](https://github.com/jonas5/Allwinner-A733-kernel/releases) |
+| **Radxa Cubie A7A** | **Verified** *(7.4.0, `trixie minimal` + `Arch Linux ARM` + EDK2)* | Mainline U-Boot (`radxa-cubie-a7a_defconfig`) + EDK2 UEFI | Native HDMI (`boot.bmp` splash, `/dev/fb0`, Plymouth spinner, `tty1` autologin, quiet `tty2` console) | `AIC8800D80` USB Wi-Fi 6/BT, GbE, USB 3.0 port (`24a9:205a` 480M), clean `poweroff` (LEDs off), `25 MHz` MMC, 8 GiB LPDDR5 | [GitHub Releases](https://github.com/jonas5/Allwinner-A733-kernel/releases) |
+| **Radxa Cubie A7S** | **Verified** *(7.4.0, `trixie minimal`)* | Mainline U-Boot (`radxa-cubie-a7s_defconfig`) | **USB-C DisplayPort Alt Mode / HDMI confirmed working** (`lane_invert = <0 0 0 0>`, `combo0_get_phys_lane()` reverse fix, `TCON4` scanout) | `AIC8800D80` USB Wi-Fi 6/BT, Maxio GbE, PowerVR GPU, clean `poweroff` (LEDs off), `50 MHz` MMC, 4 GiB LPDDR5 | [GitHub Releases](https://github.com/jonas5/Allwinner-A733-kernel/releases) |
+| **Banana Pi BPI-M8** | **Verified** *(7.4.0)* | Mainline U-Boot (`bananapi-m8_defconfig`) | Native HDMI (`boot.bmp` splash, Plymouth framebuffer spinner, `tty2`/`tty1` split) | `AIC8800D80` SDIO (`4021000.mmc`, `aldo5`/`dldo4` rails, SDIO firmware), RTL8211F GbE, PowerVR GPU, `reboot` OK | [GitHub Releases](https://github.com/jonas5/Allwinner-A733-kernel/releases) |
 | **Orange Pi 4 Pro** | **Verified** *(7.4.0-rc6 + EDK2)* | Mainline U-Boot (`orangepi-4-pro_defconfig`) + EDK2 UEFI | Native HDMI (`boot.bmp` splash, `/dev/fb0`, Plymouth spinner, XFCE desktop) | `AIC8800D80` SDIO Wi-Fi 6, USB 3.0 SuperSpeed (`5000M`), NVMe, YT8531 GbE, 12 GiB LPDDR5 | [GitHub Releases](https://github.com/jonas5/Allwinner-A733-kernel/releases) |
 | **Orange Pi Zero 4** | **Incoming** *(Hardware provided by Orange Pi; pending bring-up)* | Planned (`sun60iw2` U-Boot) | Mini HDMI + USB-C DP *(pending bring-up)* | Wi-Fi 6 / BT 5.4, GbE, PCIe 3.0 FPC, eMMC/UFS/microSD *(pending bring-up)* | *Planned* |
 | **Orange Pi Zero 3W** | **Incoming** *(Hardware provided by Orange Pi; pending bring-up)* | Planned (`sun60iw2` U-Boot) | Pending hardware bring-up | Ultra-compact Zero A733 *(pending bring-up)* | *Planned* |
@@ -72,7 +72,7 @@ Since all four boards run the same **Allwinner A733 (`sun60iw2`)** SoC (6× Cort
 
 ## Repository Layout
 
-- **`a733-allwinner-kernel/`** — Custom Linux `7.4-rc6-sun60iw2` BSP driver overrides (`bsp/drivers/drm/`, `bsp/drivers/phy/`) and kernel defconfig (`config/a733_linux7.4_defconfig`).
+- **`a733-allwinner-kernel/`** — Custom Linux `7.4.0-sun60iw2` BSP driver overrides (`bsp/drivers/drm/`, `bsp/drivers/phy/`) and kernel defconfig (`config/a733_linux7.4_defconfig`).
 - **`u-boot-mainline-framebuffer/`** — Custom U-Boot `2026.01-rc1` source tree with `sunxi-drm` HDMI/eDP splash & framebuffer support and per-board defconfigs (`radxa-cubie-a7a_defconfig`, `radxa-cubie-a7s_defconfig`, `bananapi-m8_defconfig`, `orangepi-4-pro_defconfig`).
 - **`boards/`** — Per-board DTBs, isolated `patches/{kernel,bsp}/`, `boot0_sdcard.fex`, `boot_package.fex`, TF-A `bl31.bin`, logos, Plymouth themes, firmware, and scripts (`aic8800-start.sh`, `sbc-onboarding`).
 - **`drivers/extra/`** — Out-of-tree kernel modules (`aic8800` SDIO & USB, hardened `dwmac-sun60iw2`, `maxio` PHY, `sunxi_reboot_fix`).
