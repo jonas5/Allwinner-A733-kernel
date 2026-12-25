@@ -189,6 +189,16 @@ if [ -f "$MNT/lib/systemd/system/a733-allwinner-ramlog.service" ] || [ -f "$MNT/
 After=systemd-remount-fs.service local-fs.target
 RAMLOG_EOF
 fi
+if [ -f "$MNT/usr/lib/orangepi/orangepi-ramlog" ]; then
+  sudo sed -i "s/mount -t tmpfs -o \(.*\) orangepi-ramlog /mount -t tmpfs -o \1 a733-ramlog /g" "$MNT/usr/lib/orangepi/orangepi-ramlog"
+fi
+if [ -f "$MNT/usr/lib/orangepi/orangepi-hardware-optimization" ]; then
+  sudo sed -i "s/orangepi-ramlog/a733-ramlog/g" "$MNT/usr/lib/orangepi/orangepi-hardware-optimization"
+fi
+if [ -f "$MNT/etc/default/orangepi-ramlog" ]; then
+  sudo sed -i "s/^SIZE=.*/SIZE=128M/" "$MNT/etc/default/orangepi-ramlog"
+  sudo ln -sf /etc/default/orangepi-ramlog "$MNT/etc/default/a733-ramlog"
+fi
 sudo rm -f "$MNT/etc/systemd/system/multi-user.target.wants/dnsmasq.service" 2>/dev/null || true
 sudo touch "$MNT/etc/motd"
 
