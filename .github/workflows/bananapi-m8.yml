@@ -191,4 +191,5 @@ jobs:
             *-modules.tar.xz.sha256
             linux-image-*.deb
             linux-headers-*.deb
+            zfs-modules-*.deb
             zfs-dkms_*.deb

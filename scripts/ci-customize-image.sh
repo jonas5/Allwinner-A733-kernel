@@ -499,7 +499,16 @@ if [ -d "$MNT/lib/modules" ]; then
 fi
 ci_copy_versioned_kernel_debs "${KVER_RAW}"
 if [ -x "drivers/extra/zfs-dkms/build-zfs-dkms-deb.sh" ]; then
-  bash ./drivers/extra/zfs-dkms/build-zfs-dkms-deb.sh . || echo "[!] Warning: zfs-dkms .deb build failed, skipping"
+  ZFS_KDIR=""
+  ZFS_SYM=$(find orangepi-build/kernel -maxdepth 2 -name Module.symvers 2>/dev/null | head -n 1 || true)
+  [ -n "$ZFS_SYM" ] && ZFS_KDIR="$(cd "$(dirname "$ZFS_SYM")" && pwd)"
+  ZFS_CROSS="aarch64-linux-gnu-"
+  ZFS_GCC=$(find "$(pwd)/orangepi-build/toolchains" -path "*gcc-arm-9.2*" -type f -name "aarch64-none-linux-gnu-gcc" 2>/dev/null | head -n 1 || true)
+  [ -z "$ZFS_GCC" ] && ZFS_GCC=$(find "$(pwd)/orangepi-build/toolchains" -type f -name "aarch64-none-linux-gnu-gcc" 2>/dev/null | head -n 1 || true)
+  [ -n "$ZFS_GCC" ] && ZFS_CROSS="$(dirname "$ZFS_GCC")/aarch64-none-linux-gnu-"
+  KDIR="$ZFS_KDIR" KVER="${KVER_DIR:-}" CROSS_COMPILE="$ZFS_CROSS" \
+    BOARD_DIR="${BOARD_DIR}" RELEASE="${RELEASE}" FLAVOUR="${FLAVOUR}" \
+    bash ./drivers/extra/zfs-dkms/build-zfs-dkms-deb.sh . || echo "[!] Warning: zfs .deb build failed, skipping"
 fi
 
 # 7. Unmount cleanly & compress with sudo xz
