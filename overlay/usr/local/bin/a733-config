@@ -1463,6 +1463,110 @@ set_extlinux_cma() {
     log_info "Updated ${cfg}: cma=${cma_val}. Reboot to take effect."
 }
 
+normalize_ramlog_size() {
+    local val="${1^^}"
+    val="${val//[[:space:]]/}"
+    val="${val%B}"
+    if [[ "$val" =~ ^[0-9]+$ ]]; then
+        echo "${val}M"
+        return 0
+    fi
+    if [[ "$val" =~ ^[0-9]+M$ ]]; then
+        echo "$val"
+        return 0
+    fi
+    return 1
+}
+
+find_ramlog_conf() {
+    local f
+    for f in /etc/default/a733-ramlog /etc/default/orangepi-ramlog; do
+        if [ -f "$f" ]; then
+            echo "$f"
+            return 0
+        fi
+    done
+    return 1
+}
+
+detect_ramlog_size() {
+    local conf
+    conf=$(find_ramlog_conf 2>/dev/null || true)
+    if [ -n "$conf" ]; then
+        local sz
+        sz=$(awk -F"=" "/^SIZE=/{print \$2}" "$conf" | tail -1 | tr -d "[:space:]\"'")
+        if [ -n "$sz" ]; then
+            echo "$sz"
+            return 0
+        fi
+    fi
+    echo "50M"
+}
+
+set_ramlog_size() {
+    local raw="$1"
+    local norm
+    norm=$(normalize_ramlog_size "$raw") || {
+        echo "Invalid RAM log size: ${raw}. Use e.g. 128M, 256M, 512M." >&2
+        return 1
+    }
+    local mb="${norm%M}"
+    if [ "$mb" -lt 50 ] || [ "$mb" -gt 2048 ]; then
+        echo "RAM log size ${norm} out of safe range (50M - 2048M)." >&2
+        return 1
+    fi
+    local conf
+    conf=$(find_ramlog_conf 2>/dev/null || true)
+    if [ -z "$conf" ]; then
+        echo "No ramlog config found (/etc/default/a733-ramlog or /etc/default/orangepi-ramlog)." >&2
+        return 1
+    fi
+    local target
+    for target in /etc/default/orangepi-ramlog /etc/default/a733-ramlog; do
+        if [ -f "$target" ] && [ ! -L "$target" ]; then
+            if grep -q "^SIZE=" "$target"; then
+                sed -i "s/^SIZE=.*/SIZE=${norm}/" "$target"
+            else
+                echo "SIZE=${norm}" >> "$target"
+            fi
+        fi
+    done
+    if findmnt -n -o FSTYPE /var/log 2>/dev/null | grep -qx "tmpfs"; then
+        mount -o "remount,size=${norm}" /var/log 2>/dev/null || true
+    fi
+    echo "RAM log (/var/log) size set to ${norm}."
+    return 0
+}
+
+ui_ramlog_size_menu() {
+    calc_dimensions
+    local cur_ramlog
+    cur_ramlog=$(detect_ramlog_size)
+    local sel
+    sel=$($UI_TOOL --title "RAM Log Size (/var/log)" \
+        --menu "Current /var/log tmpfs size: ${cur_ramlog}\nSelect RAM log size (applied live and persisted across reboots):" \
+        19 78 6 \
+        "64M"    "64 MB   - Minimal headless" \
+        "128M"   "128 MB  - Default (recommended)" \
+        "256M"   "256 MB  - Balanced (desktop / active logs)" \
+        "512M"   "512 MB  - High (heavy debugging / journals)" \
+        "1024M"  "1024 MB - Extra High (1 GB)" \
+        "CUSTOM" "Enter custom size in MB (50M - 2048M)" \
+        3>&1 1>&2 2>&3) || return 0
+
+    if [ "$sel" = "CUSTOM" ]; then
+        sel=$($UI_TOOL --title "Custom RAM Log Size" \
+            --inputbox "Enter /var/log size in MB (e.g. 128M, 256M, 512M):" \
+            10 64 "$cur_ramlog" 3>&1 1>&2 2>&3) || return 0
+    fi
+
+    if set_ramlog_size "$sel"; then
+        $UI_TOOL --title "RAM Log Size Updated" --msgbox "/var/log RAM log size set to: $(normalize_ramlog_size "$sel")\n\nApplied immediately (if tmpfs) and saved for future boots." 9 66
+    else
+        $UI_TOOL --title "RAM Log Update Failed" --msgbox "Failed to update RAM log size to: ${sel}\nMust be between 50M and 2048M." 9 66
+    fi
+}
+
 ui_gpu_memory_menu() {
     calc_dimensions
     local cur_cma
@@ -1497,6 +1601,7 @@ ui_loglevel_menu() {
     calc_dimensions
     local cur_lvl
     cur_lvl=$(detect_extlinux_loglevel)
+        cur_ramlog=$(detect_ramlog_size)
     local sel
     sel=$($UI_TOOL --title "Boot Kernel Verbosity (extlinux.conf)" \
         --menu "Current extlinux.conf loglevel: ${cur_lvl}\nSelect kernel console logging verbosity (all A733 boards):" \
@@ -2508,6 +2613,7 @@ ui_main_menu() {
             echo "  7) Update a733-config (from GitHub)"
             echo "  8) Install SD to NVMe (EDK2)"
             echo "  9) Upgrade Kernel (GitHub Releases)"
+            echo "  10) RAM Log Size (/var/log: ${cur_ramlog})"
             echo "  0) Exit"
             read -r -p "Select [0-5]: " choice
         else
@@ -2523,6 +2629,7 @@ ui_main_menu() {
                 "7" "Update a733-config        (Download latest from GitHub)" \
                 "8" "Install SD to NVMe        (Copy OS & Flash SPI-NOR)" \
                 "9" "Upgrade Kernel            (Select from GitHub Releases)" \
+                "10" "RAM Log Size (/var/log)  (${cur_ramlog})" \
                 "0" "Exit a733-config" \
                 3>&1 1>&2 2>&3) || break
         fi
@@ -2537,6 +2644,7 @@ ui_main_menu() {
             7) update_self_a733_config ;;
             8) ui_install_sd_to_nvme ;;
             9) ui_kernel_upgrade_menu ;;
+            10) ui_ramlog_size_menu ;;
             0) break ;;
             *) break ;;
         esac
@@ -2567,6 +2675,8 @@ Non-Interactive / Automation Options:
       --gpu-status            Show active GPU userspace driver profile
       --gpu-mem <size>        Set extlinux.conf GPU/CMA memory size (e.g. 128M, 256M, 512M, 1024M)
       --gpu-mem-status        Show current extlinux.conf GPU/CMA memory size (alias: --cma-status)
+      --ramlog-size <size>    Set /var/log a733-ramlog tmpfs size (e.g. 128M, 256M, 512M)
+      --ramlog-status         Show current /var/log RAM log size
       --loglevel <level>      Set extlinux.conf kernel loglevel: 8 (debug), 7 (high), 6 (medium),
                               5 (low), 4 (minimal), 1 (silent), 0 (off)
       --loglevel-status       Show current extlinux.conf kernel loglevel
@@ -2631,6 +2741,8 @@ CLI_LOGLEVEL=""
 DO_LOGLEVEL_STATUS=0
 CLI_GPU_MEM=""
 DO_GPU_MEM_STATUS=0
+CLI_RAMLOG_SIZE=""
+DO_RAMLOG_STATUS=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -2710,6 +2822,16 @@ while [ $# -gt 0 ]; do
             CLI_LOGLEVEL="$2"
             NON_INTERACTIVE=1
             shift 2
+            ;;
+        --ramlog-size)
+            CLI_RAMLOG_SIZE="$2"
+            NON_INTERACTIVE=1
+            shift 2
+            ;;
+        --ramlog-status)
+            DO_RAMLOG_STATUS=1
+            NON_INTERACTIVE=1
+            shift
             ;;
         --loglevel-status)
             DO_LOGLEVEL_STATUS=1
@@ -2842,6 +2964,20 @@ fi
 # Handle --gpu-mem
 if [ -n "$CLI_GPU_MEM" ]; then
     set_extlinux_cma "$CLI_GPU_MEM"
+    exit $?
+fi
+
+# Handle --ramlog-status
+if [ "$DO_RAMLOG_STATUS" -eq 1 ]; then
+    echo "Ramlog config: $(find_ramlog_conf 2>/dev/null || echo not found)"
+    echo "Configured size: $(detect_ramlog_size)"
+    df -h /var/log 2>/dev/null || true
+    exit 0
+fi
+
+# Handle --ramlog-size
+if [ -n "$CLI_RAMLOG_SIZE" ]; then
+    set_ramlog_size "$CLI_RAMLOG_SIZE"
     exit $?
 fi
 
