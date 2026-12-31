@@ -21,7 +21,7 @@ on:
           - all
           - minimal
           - server
-          - desktop-xfce
+          - desktop-wayland
           - desktop-gleam
       tag_name:
         description: "Release tag (auto-generated if empty)"
@@ -51,7 +51,7 @@ jobs:
             echo 'releases=["${{ inputs.release }}"]' >> "$GITHUB_OUTPUT"
           fi
           if [ "${{ inputs.flavour || 'desktop-gleam' }}" = "all" ]; then
-            echo 'flavours=["minimal","server","desktop-xfce","desktop-gleam"]' >> "$GITHUB_OUTPUT"
+            echo 'flavours=["minimal","server","desktop-wayland","desktop-gleam"]' >> "$GITHUB_OUTPUT"
           else
             echo 'flavours=["${{ inputs.flavour }}"]' >> "$GITHUB_OUTPUT"
           fi
@@ -115,7 +115,7 @@ jobs:
           case "${{ matrix.flavour }}" in
             minimal) BUILD_MINIMAL="yes" ;;
             server) ;;
-            desktop-xfce|desktop-gleam)
+            desktop-wayland|desktop-gleam)
               BUILD_DESKTOP="yes"
               DESKTOP_ENV_ARGS="DESKTOP_ENVIRONMENT=xfce DESKTOP_ENVIRONMENT_CONFIG_NAME=config_base DESKTOP_APPGROUPS_SELECTED="
               ;;

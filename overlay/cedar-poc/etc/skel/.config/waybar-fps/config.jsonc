@@ -1,0 +1,15 @@
+{
+  "layer": "overlay",
+  "position": "top",
+  "height": 28,
+  "margin-top": 8,
+  "margin-left": 12,
+  "margin-right": 12,
+  "exclusive": false,
+  "modules-left": ["custom/fps"],
+  "custom/fps": {
+    "exec": "/home/bananapi/.config/waybar-fps/fps.py",
+    "return-type": "json",
+    "format": "{}"
+  }
+}

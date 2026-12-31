@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=VLC (Cedar Zero-Copy)
+Comment=Launch VLC Media Player with Allwinner A733 Cedar zero-copy hardware acceleration
+Exec=/usr/local/bin/vlc-cedar %U
+Icon=vlc
+Terminal=false
+Categories=AudioVideo;Video;Player;
+MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;

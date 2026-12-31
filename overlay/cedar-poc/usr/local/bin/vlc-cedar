@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export HOME="${HOME:-/home/bananapi}"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/1001}"
+export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}"
+export LD_LIBRARY_PATH="/opt/ffmpeg-cedar/lib:${LD_LIBRARY_PATH:-}"
+
+# Keep HDMI-A-1 locked to 1920x1080@60 (148.5 MHz) to avoid BPI-M8 2K shared-PLL flicker
+# and preserve 1:1 direct NV12 scanout on plane[96] for <=1080p (0.0 GPU IRQs/s).
+if command -v wlr-randr >/dev/null 2>&1; then
+  wlr-randr --output HDMI-A-1 --mode 1920x1080@60 2>/dev/null || true
+fi
+
+# Auto-launch FPS HUD overlay ONLY for >1080p (2K/4K) videos (matches Red-only + centered watermark).
+HUD_PID=""
+cleanup() {
+  if [[ -n "${HUD_PID}" ]]; then
+    kill "${HUD_PID}" 2>/dev/null || true
+  fi
+  rm -f /tmp/vlc-res.txt 2>/dev/null || true
+}
+trap cleanup EXIT
+
+VID=""
+for arg in "$@"; do
+  [[ -f "${arg}" ]] && VID="${arg}"
+done
+if [[ -n "${VID}" ]] && command -v ffprobe >/dev/null 2>&1 && [[ -f /home/bananapi/.config/waybar-fps/config.jsonc ]]; then
+  INFO="$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate -of csv=s=,:p=0 "${VID}" 2>/dev/null || echo 1920,1080,60/1)"
+  RES="$(python3 -c "i="${INFO}".split(","); n,d=(i[2].split("/") if "/" in i[2] else [i[2],1]); f=float(n)/float(d) if float(d) else 0; fs=str(int(round(f))) if abs(f-round(f))<0.05 else f"{f:.2f}"; print(f"{i[0]}x{i[1]} {fs}fps")" 2>/dev/null || echo "1920x1080")"
+  echo "${RES}" > /tmp/vlc-res.txt 2>/dev/null || true
+  RES="${RES%% *}" 
+  W="${RES%x*}"
+  H="${RES#*x}"
+  if [[ "${W:-0}" -gt 1920 || "${H:-0}" -gt 1080 ]]; then
+    dbus-run-session waybar -c /home/bananapi/.config/waybar-fps/config.jsonc -s /home/bananapi/.config/waybar-fps/style.css >/dev/null 2>&1 &
+    HUD_PID=$!
+  fi
+fi
+
+# Redirect cedarc VERBOSE stdout (1.5 MB/s) to /dev/null or journald blocks CedarcSbmThread!
+if command -v taskset >/dev/null 2>&1; then
+  taskset -c 6 nice -n -10 cvlc --fullscreen --no-osd --no-video-title-show --no-stats \
+    --no-drop-late-frames --no-skip-frames --clock-synchro=0 --file-caching=150 \
+    --aout=alsa --alsa-audio-device=plughw:CARD=allwinnerhdmi,DEV=0 \
+    "$@" >/dev/null 2>/tmp/vlc-cedar.log
+else
+  cvlc --fullscreen --no-osd --no-video-title-show --no-stats \
+    --no-drop-late-frames --no-skip-frames --clock-synchro=0 --file-caching=150 \
+    --aout=alsa --alsa-audio-device=plughw:CARD=allwinnerhdmi,DEV=0 \
+    "$@" >/dev/null 2>/tmp/vlc-cedar.log
+fi
