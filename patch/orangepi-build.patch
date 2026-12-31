@@ -1,5 +1,5 @@
 diff --git a/.gitignore b/.gitignore
-index 485ea85..b719a7e 100644
+index e846fe2..05a1446 100644
 --- a/.gitignore
 +++ b/.gitignore
 @@ -28,6 +28,7 @@ mkimage.sh
@@ -10,7 +10,7 @@ index 485ea85..b719a7e 100644
  !external/config/kernel
  !external/packages/bsp/common/etc/kernel
  !external/packages/bsp/rk3588/etc/kernel
-@@ -63,3 +64,16 @@ external/cache/sources/arm-trusted-firmware-sunxi-mainline
+@@ -64,3 +65,15 @@ external/cache/sources/arm-trusted-firmware-sunxi-mainline
  external/cache/debs/arm64/balenaEtcher-1.7.9+5945ab1f-arm64.AppImage
  external/cache/debs/arm64/balena-etcher-electron_1.7.9+5945ab1f_arm64.deb
  external/packages/bsp/overlays_cix/opt/make_bios_image/bios_flash/bios*.bin
@@ -26,41 +26,44 @@ index 485ea85..b719a7e 100644
 +powervr-start.sh
 +aic8800-start.sh
 +external/cache/sources/allwinner-bsp/
-+
 diff --git a/external/config/boards/orangepi4pro.conf b/external/config/boards/orangepi4pro.conf
-index 3674a3b..b3e18c2 100755
+index 8da1f06..5bd2bde 100755
 --- a/external/config/boards/orangepi4pro.conf
 +++ b/external/config/boards/orangepi4pro.conf
-@@ -2,11 +2,13 @@
- BOARD_NAME="Orange Pi 4 Pro"
- BOARDFAMILY="sun60iw2"
+@@ -4,13 +4,14 @@ BOARDFAMILY="sun60iw2"
  BOOTCONFIG="sun60iw2p1_t736_defconfig"
+ BOOTCONFIG_NEXT="orangepi_4_pro_defconfig"
+ SUN60IW2_SYS_CONFIG="orangepi4pro.fex"
 -BOOT_LOGO="desktop"
 +BOOT_LOGO="no"
  BOOT_FDT_FILE="allwinner/sun60i-a733-orangepi-4-pro.dtb"
  MODULES="aic8800_fdrv aic8800_btlpm pvrsrvkm"
--KERNEL_TARGET="current legacy"
 +MODULES_NEXT=""
-+KERNEL_TARGET="current legacy next"
+ KERNEL_TARGET="next,current,legacy"
+ KERNEL_DEFAULT="next"
+-DISTRIB_TYPE_NEXT="resolute trixie"
++DISTRIB_TYPE_NEXT="bookworm trixie resolute"
  DISTRIB_TYPE_CURRENT="bookworm jammy bullseye resolute trixie"
  DISTRIB_TYPE_LEGACY="bookworm jammy bullseye"
-+DISTRIB_TYPE_NEXT="bookworm trixie resolute"
  SKIP_BOOTSPLASH="yes" # Skip boot splash patch, conflicts with CONFIG_VT=yes
--REVISION="1.1.0"
+-REVISION="1.1.4"
 +REVISION="1.2.0"
 diff --git a/external/config/sources/families/sun60iw2.conf b/external/config/sources/families/sun60iw2.conf
-index 8a88ba9..c29f611 100644
+index f4a477d..d6a4c2c 100644
 --- a/external/config/sources/families/sun60iw2.conf
 +++ b/external/config/sources/families/sun60iw2.conf
-@@ -52,8 +52,84 @@ case $BRANCH in
- 			LINUXCONFIG="linux-sun60iw2-current-a733"
- 		fi
- 	;;
-+
-+	next)
+@@ -21,15 +21,30 @@ KERNELPATCHDIR=${BOARDFAMILY}-${BRANCH}
+ 
+ case $BRANCH in
+ 	next)
 +		# Mainline/stable 7.4.y kernel + Allwinner sun60iw2 BSP userspace drivers.
 +		# The BSP driver tree lives outside the kernel and is injected at kernel
 +		# config time (see custom_kernel_config below).
+ 		source "${BASH_SOURCE%/*}/include/sun60iw2_next_packages.inc"
+-		KERNELBRANCH="branch:orange-pi-7.3-sun60iw2"
+-		LINUXCONFIG="linux-sun60iw2-next-a733-7.3"
+-		KERNEL_USE_GCC='> 12.0'
+-		OVERLAY_PREFIX='sun60i-a733'
 +		if [[ $GITEE_SERVER == yes ]]; then
 +			KERNELSOURCE="https://gitee.com/mirrors/linux.git"
 +		elif [[ $MAINLINE_MIRROR == google ]]; then
@@ -72,12 +75,20 @@ index 8a88ba9..c29f611 100644
 +		KERNELBRANCH="branch:linux-7.4.y"
 +		KERNEL_USE_GCC='> 8.0'
 +		LINUXCONFIG="linux-sun60iw2-next"
+ 		SERIALCON="ttyS0"
+ 		MODULES=""
+ 		ENABLE_OVERLAYROOT=no
+ 		EXIT_PATCHING_ERROR=yes
 +
 +		if [[ "${BOARD}" =~ "orangepi4pro"|"orangepizero3w"|"orangepizero4" ]]; then
 +			OVERLAY_PREFIX='sun60i-a733'
 +			LINUXCONFIG="linux-sun60iw2-next-a733"
 +		fi
-+	;;
+ 		;;
+ 
+ 	legacy|current)
+@@ -53,6 +68,57 @@ case $BRANCH in
+ 		;;
  esac
  
 +# Inject the Allwinner BSP driver tree (drivers/, platform/, include/, Kconfig)
@@ -119,9 +130,6 @@ index 8a88ba9..c29f611 100644
 +		"$(git -C "$bspdir" rev-parse --short HEAD 2>/dev/null || echo unknown)" > bsp/include/sunxi-autogen.h
 +
 +	# Apply fix-up patches that adapt the BSP snapshot to 7.4.y kernel APIs.
-+	# These cannot live in KERNELPATCHDIR (sun60iw2-next): advanced_patch() runs
-+	# before this hook installs the BSP tree, so its changes would be wiped by
-+	# the rsync above.
 +	for fixup in "${EXTER}"/patch/kernel/sun60iw2-next-bsp/*.patch; do
 +		[[ -f $fixup ]] || continue
 +		display_alert "Applying BSP fixup" "$(basename "$fixup")" "info"
@@ -134,10 +142,10 @@ index 8a88ba9..c29f611 100644
 +	export BSP_TOP="$(pwd)/bsp/"
 +}
 +
- family_tweaks_s()
+ sun60iw2_install_user_tools()
  {
- 	if [[ ${DESKTOP_ENVIRONMENT} == gnome ]]; then
-@@ -120,7 +196,7 @@ family_tweaks_s()
+ 	local bsp="$EXTER/packages/bsp"
+@@ -247,7 +313,7 @@ family_tweaks_s()
  
  	fi
  
@@ -146,14 +154,13 @@ index 8a88ba9..c29f611 100644
  		SERIALCON="ttyS0"
  	fi
  
-@@ -161,8 +237,12 @@ family_tweaks_s()
+@@ -289,8 +355,11 @@ family_tweaks_s()
  
  		local version
  		version=$(grab_version "$LINUXSOURCEDIR")
 -		install -m 755 -d $SDCARD/lib/modules/$version-$BOARDFAMILY/extra
 -		install -m 644 ${SRC}/.tmp/gpu_modules_sun60iw2/pvrsrvkm.ko $SDCARD/lib/modules/$version-$BOARDFAMILY/extra
-+		# The 'next' (7.4) kernel ships the in-kernel etnaviv GPU driver instead
-+		# of the out-of-tree BSP pvrsrvkm module.
++		# The 'next' (7.4) kernel skips the out-of-tree BSP pvrsrvkm module here.
 +		if [[ $BRANCH != next ]]; then
 +			install -m 755 -d $SDCARD/lib/modules/$version-$BOARDFAMILY/extra
 +			install -m 644 ${SRC}/.tmp/gpu_modules_sun60iw2/pvrsrvkm.ko $SDCARD/lib/modules/$version-$BOARDFAMILY/extra
@@ -161,20 +168,11 @@ index 8a88ba9..c29f611 100644
  		depmod -b $SDCARD $version-$BOARDFAMILY
  
  		wget -nc -P ${EXTER}/cache/debs/arm64/ https://dl.google.com/linux/direct/google-chrome-stable_current_arm64.deb >>"${DEST}"/${LOG_SUBPATH}/install.log 2>&1
-@@ -182,7 +262,7 @@ family_tweaks_bsp()
- uboot_custom_postprocess()
- {
- 
--	if [[ ${BRANCH} =~ legacy|current && $(dpkg --print-architecture) == amd64 ]]; then
-+	if [[ ${BRANCH} =~ legacy|current|next && $(dpkg --print-architecture) == amd64 ]]; then
- 
- 		local BIN_PATH="${EXTER}/packages/pack-uboot/${BOARDFAMILY}/bin"
- 		rm dts/*.dts sys_config ${BOARD}-u-boot-current.dtb -r 
 diff --git a/scripts/compilation.sh b/scripts/compilation.sh
-index a900fa0..8f69aee 100755
+index 500c93c..f79beaf 100755
 --- a/scripts/compilation.sh
 +++ b/scripts/compilation.sh
-@@ -545,6 +545,7 @@ CUSTOM_KERNEL_CONFIG
+@@ -548,6 +548,7 @@ CUSTOM_KERNEL_CONFIG
  	echo -e "\n\t== kernel ==\n" >> "${DEST}"/${LOG_SUBPATH}/compilation.log
  	eval CCACHE_BASEDIR="$(pwd)" env PATH="${toolchain}:${PATH}" \
  		'make $CTHREADS ARCH=$ARCHITECTURE \
@@ -182,16 +180,7 @@ index a900fa0..8f69aee 100755
  		CROSS_COMPILE="$CCACHE $KERNEL_COMPILER" \
  		$SRC_LOADADDR \
  		LOCALVERSION="-$LINUXFAMILY" \
-@@ -617,7 +618,7 @@ CUSTOM_KERNEL_CONFIG
- 	#	make -C modules/gpu LICHEE_MOD_DIR=${SRC}/.tmp/gpu_modules_${LINUXFAMILY} LICHEE_KDIR=${kerneldir} CROSS_COMPILE=$toolchain/$KERNEL_COMPILER ARCH=$ARCHITECTURE
- 	#fi
- 
--	if [[ $LINUXFAMILY =~ sun60iw2 ]]; then
-+	if [[ $LINUXFAMILY =~ sun60iw2 && -d bsp/modules/gpu ]]; then
- 		make -C bsp/modules/gpu LICHEE_TOOLCHAIN_PATH=$toolchain LICHEE_CROSS_COMPILER=$KERNEL_COMPILER LICHEE_PLATFORM=linux LICHEE_MOD_DIR=${SRC}/.tmp/gpu_modules_${LINUXFAMILY} LICHEE_KERN_DIR=${kerneldir} CROSS_COMPILE=$toolchain/$KERNEL_COMPILER ARCH=$ARCHITECTURE
- 		make -C bsp/modules/gpu modules_install LICHEE_TOOLCHAIN_PATH=$toolchain LICHEE_CROSS_COMPILER=$KERNEL_COMPILER LICHEE_PLATFORM=linux LICHEE_MOD_DIR=${SRC}/.tmp/gpu_modules_${LINUXFAMILY} LICHEE_KERN_DIR=${kerneldir} CROSS_COMPILE=$toolchain/$KERNEL_COMPILER ARCH=$ARCHITECTURE
- 	fi
-@@ -637,6 +638,7 @@ CUSTOM_KERNEL_CONFIG
+@@ -640,6 +641,7 @@ CUSTOM_KERNEL_CONFIG
  		ARCH=$ARCHITECTURE \
  		DEBFULLNAME="$MAINTAINER" \
  		DEBEMAIL="$MAINTAINERMAIL" \
@@ -199,7 +188,7 @@ index a900fa0..8f69aee 100755
  		CROSS_COMPILE="$CCACHE $KERNEL_COMPILER" 2>>$DEST/${LOG_SUBPATH}/compilation.log' \
  		${PROGRESS_LOG_TO_FILE:+' | tee -a $DEST/${LOG_SUBPATH}/compilation.log'} \
  		${OUTPUT_DIALOG:+' | dialog --backtitle "$backtitle" --progressbox "Creating kernel packages..." $TTY_Y $TTY_X'} \
-@@ -649,6 +651,18 @@ CUSTOM_KERNEL_CONFIG
+@@ -652,6 +654,18 @@ CUSTOM_KERNEL_CONFIG
  
  	rsync --remove-source-files -rq ./*.deb "${DEB_STORAGE}/" || exit_with_error "Failed moving kernel DEBs"
  
