@@ -202,4 +202,5 @@ Linux kernel components, U-Boot, and third-party GPL, MIT, BSD, and other licens
 
 ## Documentation
 
+- [Cedar VPU & VLC Zero-Copy Video Benchmarks (Wayland)](docs/VIDEO-BENCHMARK-CEDAR-VLC.md) — Verified `1080p60` (`60.0 FPS`, `0.0` GPU IRQs/s, `11.4%` CPU), `4K30` (`28.9–30.3 FPS`), and `ve-dec` `624 MHz` ceiling notes.
 - [Chrome, YouTube 2K & PowerVR GPU Acceleration on Wayland](docs/CHROME-WAYLAND-POWERVR.md) — Verified `labwc` Wayland + Mesa Zink setup, `cma=512M`, and **active cooling (heatsink + fan)** requirement.
