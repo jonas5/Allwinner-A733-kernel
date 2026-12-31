@@ -26,7 +26,7 @@ on:
           - all
           - minimal
           - server
-          - desktop-xfce
+          - desktop-wayland
       tag_name:
         description: "Release tag (auto-generated per board if empty)"
         required: false
@@ -55,7 +55,7 @@ jobs:
             echo 'boards=["${{ inputs.board }}"]' >> "$GITHUB_OUTPUT"
           fi
           if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.flavour || 'all' }}" = "all" ]; then
-            echo 'flavours=["minimal","server","desktop-xfce"]' >> "$GITHUB_OUTPUT"
+            echo 'flavours=["minimal","server","desktop-wayland"]' >> "$GITHUB_OUTPUT"
           else
             echo 'flavours=["${{ inputs.flavour }}"]' >> "$GITHUB_OUTPUT"
           fi

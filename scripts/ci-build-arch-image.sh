@@ -50,7 +50,7 @@ else
   OUT_IMG="${IMG_PREFIX}_archlinux_${FLAVOUR}_linux${KVER_RAW}.img"
 fi
 IMG_SIZE_MB="4800M"
-[ "$FLAVOUR" = "desktop-xfce" ] && IMG_SIZE_MB="7200M"
+[ "$FLAVOUR" = "desktop-wayland" ] && IMG_SIZE_MB="7200M"
 rm -f "$OUT_IMG"
 truncate -s "$IMG_SIZE_MB" "$OUT_IMG"
 parted -s "$OUT_IMG" mklabel msdos
@@ -204,7 +204,7 @@ Name=eth0 end0 en*
 DHCP=yes
 NET_EOF
 
-# Install flavour packages (minimal / server / desktop-xfce) via chroot
+# Install flavour packages (minimal / server / desktop-wayland) via chroot
 echo "[*] Provisioning Arch Linux ARM (${FLAVOUR}) packages..."
 sudo cp -f /usr/bin/qemu-aarch64-static "$MNT/usr/bin/" 2>/dev/null || true
 sudo mount --bind /dev "$MNT/dev"
@@ -222,11 +222,11 @@ fi
 echo "nameserver 1.1.1.1" | sudo tee "$MNT/etc/resolv.conf" >/dev/null
 
 ARCH_PKGS="wpa_supplicant iw sudo"
-if [ "$FLAVOUR" = "server" ] || [ "$FLAVOUR" = "desktop-xfce" ]; then
+if [ "$FLAVOUR" = "server" ] || [ "$FLAVOUR" = "desktop-wayland" ]; then
   ARCH_PKGS="${ARCH_PKGS} networkmanager htop curl wget git tmux vim usbutils pciutils ethtool iperf3"
 fi
-if [ "$FLAVOUR" = "desktop-xfce" ]; then
-  ARCH_PKGS="${ARCH_PKGS} xorg-server xorg-xinit xf86-video-fbdev xfce4 xfce4-goodies lightdm lightdm-gtk-greeter network-manager-applet gvfs pulseaudio pavucontrol mesa ttf-dejavu"
+if [ "$FLAVOUR" = "desktop-wayland" ]; then
+  ARCH_PKGS="${ARCH_PKGS} labwc xorg-xwayland waybar wofi foot swaybg wlr-randr lightdm lightdm-gtk-greeter network-manager-applet gvfs pipewire pipewire-pulse wireplumber pavucontrol mesa ttf-dejavu vlc ffmpeg python dbus"
 fi
 
 sudo chroot "$MNT" /bin/bash -c "
@@ -234,14 +234,127 @@ sudo chroot "$MNT" /bin/bash -c "
   pacman-key --init
   pacman-key --populate archlinuxarm
   pacman -Syu --noconfirm --needed ${ARCH_PKGS}
-  if [ \"${FLAVOUR}\" = \"server\" ] || [ \"${FLAVOUR}\" = \"desktop-xfce\" ]; then
+  if [ \"${FLAVOUR}\" = \"server\" ] || [ \"${FLAVOUR}\" = \"desktop-wayland\" ]; then
     systemctl enable NetworkManager.service || true
   fi
-  if [ \"${FLAVOUR}\" = \"desktop-xfce\" ]; then
+  if [ \"${FLAVOUR}\" = \"desktop-wayland\" ]; then
     systemctl enable lightdm.service || true
   fi
   pacman -Scc --noconfirm || true
 "
+
+# For desktop-wayland, install GleamOS-style labwc config + prebuilt Cedar POC binaries (no source)
+if [ "$FLAVOUR" = "desktop-wayland" ]; then
+  echo "[*] Configuring Wayland (labwc) desktop and VLC Cedar zero-copy POC binaries..."
+  sudo mkdir -p "$MNT/etc/lightdm/lightdm.conf.d"
+  sudo tee "$MNT/etc/lightdm/lightdm.conf.d/50-labwc.conf" >/dev/null << "LDM_EOF"
+[Seat:*]
+user-session=labwc
+LDM_EOF
+
+  for TARGET_CFG in "$MNT/etc/skel/.config" "$MNT/home/alarm/.config"; do
+    sudo mkdir -p "$TARGET_CFG/labwc" "$TARGET_CFG/waybar" "$TARGET_CFG/wofi"
+    sudo tee "$TARGET_CFG/labwc/environment" >/dev/null << "ENV_EOF"
+PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1
+VK_ICD_FILENAMES=/opt/mesa-26.3.0/usr/share/vulkan/icd.d/powervr_mesa_icd.json
+MESA_LOADER_DRIVER_OVERRIDE=zink
+MESA_GLES_VERSION_OVERRIDE=3.0
+WLR_DRM_DEVICES=/dev/dri/card0
+WLR_RENDERER=pixman
+XDG_CURRENT_DESKTOP=labwc
+ENV_EOF
+    sudo tee "$TARGET_CFG/labwc/rc.xml" >/dev/null << "RC_EOF"
+<?xml version="1.0"?>
+<labwc_config>
+  <theme>
+    <cornerRadius>12</cornerRadius>
+    <dropShadows>yes</dropShadows>
+    <titlebar>
+      <layout>icon:iconify,max,close</layout>
+      <showTitle>yes</showTitle>
+    </titlebar>
+  </theme>
+  <core>
+    <gap>4</gap>
+  </core>
+</labwc_config>
+RC_EOF
+    sudo tee "$TARGET_CFG/labwc/autostart" >/dev/null << "AUTO_EOF"
+wlr-randr --output HDMI-A-1 --mode 1920x1080@60 2>/dev/null || true
+waybar >/dev/null 2>&1 &
+AUTO_EOF
+    sudo tee "$TARGET_CFG/labwc/menu.xml" >/dev/null << "MENU_EOF"
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_menu>
+  <menu id="root-menu" label="GleamOS">
+    <item label="Applications">
+      <action name="Execute" command="wofi --show drun" />
+    </item>
+    <item label="VLC (Cedar Zero-Copy)">
+      <action name="Execute" command="/usr/local/bin/vlc-cedar" />
+    </item>
+    <item label="Terminal">
+      <action name="Execute" command="foot" />
+    </item>
+    <separator />
+    <item label="Reconfigure">
+      <action name="Reconfigure" />
+    </item>
+    <item label="Log Out">
+      <action name="Exit" />
+    </item>
+  </menu>
+</openbox_menu>
+MENU_EOF
+  done
+
+  if [ -d "overlay/cedar-poc" ]; then
+    SRC="overlay/cedar-poc"
+    sudo mkdir -p \
+      "$MNT/opt/ffmpeg-cedar/lib" \
+      "$MNT/opt/mesa-26.3.0/usr/lib/aarch64-linux-gnu" \
+      "$MNT/opt/mesa-26.3.0/usr/share/vulkan/icd.d" \
+      "$MNT/usr/lib/vlc/plugins/codec" \
+      "$MNT/usr/lib/vlc/plugins/video_output" \
+      "$MNT/usr/local/bin" \
+      "$MNT/usr/share/applications" \
+      "$MNT/etc/skel/Desktop" \
+      "$MNT/home/alarm/Desktop" \
+      "$MNT/etc/skel/.config/waybar-fps" \
+      "$MNT/home/alarm/.config/waybar-fps"
+
+    sudo cp -af "$SRC/opt/ffmpeg-cedar/lib/." "$MNT/opt/ffmpeg-cedar/lib/"
+    sudo cp -af "$SRC/opt/mesa-26.3.0/usr/lib/aarch64-linux-gnu/." "$MNT/opt/mesa-26.3.0/usr/lib/aarch64-linux-gnu/"
+    sudo cp -af "$SRC/usr/lib/aarch64-linux-gnu/vlc/plugins/codec/." "$MNT/usr/lib/vlc/plugins/codec/"
+    sudo cp -af "$SRC/usr/lib/aarch64-linux-gnu/vlc/plugins/video_output/." "$MNT/usr/lib/vlc/plugins/video_output/"
+    sudo install -m 0755 "$SRC/usr/local/bin/vlc-cedar" "$MNT/usr/local/bin/vlc-cedar"
+    sudo install -m 0755 "$SRC/usr/share/applications/vlc-cedar.desktop" "$MNT/usr/share/applications/vlc-cedar.desktop"
+    sudo install -m 0755 "$SRC/usr/share/applications/vlc-cedar.desktop" "$MNT/etc/skel/Desktop/vlc-cedar.desktop"
+    sudo install -m 0755 "$SRC/usr/share/applications/vlc-cedar.desktop" "$MNT/home/alarm/Desktop/vlc-cedar.desktop"
+    sudo cp -af "$SRC/etc/skel/.config/waybar-fps/." "$MNT/etc/skel/.config/waybar-fps/"
+    sudo cp -af "$SRC/etc/skel/.config/waybar-fps/." "$MNT/home/alarm/.config/waybar-fps/"
+    sudo chmod 0755 "$MNT/etc/skel/.config/waybar-fps/fps.py" "$MNT/home/alarm/.config/waybar-fps/fps.py"
+    sudo sed -i "s|/home/bananapi|/home/alarm|g" "$MNT/usr/local/bin/vlc-cedar"
+
+    sudo tee "$MNT/opt/mesa-26.3.0/usr/share/vulkan/icd.d/powervr_mesa_icd.json" >/dev/null << "JSON_EOF"
+{
+    "ICD": {
+        "api_version": "1.3.0",
+        "library_path": "/opt/mesa-26.3.0/usr/lib/aarch64-linux-gnu/libvulkan_powervr_mesa.so"
+    },
+    "file_format_version": "1.0.0"
+}
+JSON_EOF
+
+    sudo chroot "$MNT" /bin/bash -c "
+      chown -R alarm:alarm /home/alarm/.config /home/alarm/Desktop 2>/dev/null || true
+      ldconfig /opt/ffmpeg-cedar/lib 2>/dev/null || true
+      if [ -x /usr/lib/vlc/vlc-cache-gen ]; then
+        /usr/lib/vlc/vlc-cache-gen /usr/lib/vlc/plugins || true
+      fi
+    "
+  fi
+fi
 
 sudo rm -f "$MNT/etc/resolv.conf"
 if [ "$had_resolv_symlink" -eq 1 ] && [ -n "$resolv_target" ]; then
@@ -263,9 +376,7 @@ sudo umount -R "$MNT/sys" "$MNT/proc" "$MNT/dev" 2>/dev/null || sudo umount -lf 
 
 # Hardening, UART console & per-board bootsplash
 ci_install_common_hardening "$MNT"
-if [ "$FLAVOUR" = "desktop-xfce" ]; then
-  ci_install_plymouth_xfce_wallpaper "$MNT" "$BOARD_DIR" "alarm"
-fi
+
 ci_configure_uart_and_splash "$MNT" "$BOARD_DIR" "$BOARD_NAME" "alarm"
 
 # PowerVR GPU firmware (BXM-4-64)
