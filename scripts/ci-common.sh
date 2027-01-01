@@ -254,7 +254,7 @@ ci_build_and_install_modules() {
     local shutdown_fix_tmp="${work_tmp}/axp8191_shutdown_fix_build_${board_dir}"
     rm -rf "$shutdown_fix_tmp"
     cp -rf drivers/extra/axp8191-shutdown-fix "$shutdown_fix_tmp"
-    make -C "$kdir_src" M="$shutdown_fix_tmp" ARCH=arm64 CROSS_COMPILE="$cross_prefix" modules -j"$(nproc)"
+    make -C "$kdir_src" M="$shutdown_fix_tmp" ARCH=arm64 CROSS_COMPILE="${cross_prefix:-aarch64-linux-gnu-}" modules -j"$(nproc)"
     [ -n "$strip_bin" ] && "$strip_bin" --strip-debug "$shutdown_fix_tmp/axp8191_shutdown_fix.ko" || true
     sudo mkdir -p "$mnt/lib/modules/${kver_dir}/kernel/drivers/power/reset"
     sudo install -p -m 644 "$shutdown_fix_tmp/axp8191_shutdown_fix.ko" \
