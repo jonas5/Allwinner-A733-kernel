@@ -344,7 +344,7 @@ RESIZE_EOF
   sudo rm -f "$MNT/var/lib/misc/.filesystem_resized" 2>/dev/null || true
 fi
 
-# 5d. Build & install out-of-tree kernel modules (aic8800, dwmac-sun60iw2, maxio, sunxi_reboot_fix)
+# 5d. Build & install out-of-tree kernel modules (aic8800, dwmac-sun60iw2, maxio, sunxi_reboot_fix, axp8191_shutdown_fix)
 ci_build_and_install_modules "$MNT" "$BOARD_DIR"
 
 # 5d-bis. Ensure PowerVR rogue_36.56.104.183_v1.fw is packed into initramfs alongside powervr.ko

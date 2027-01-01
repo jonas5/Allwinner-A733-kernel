@@ -1,5 +1,5 @@
 diff --git a/drivers/i2c/busses/i2c-mv64xxx.c b/drivers/i2c/busses/i2c-mv64xxx.c
-index 1acba628e..952884176 100644
+index 1acba62..0799f56 100644
 --- a/drivers/i2c/busses/i2c-mv64xxx.c
 +++ b/drivers/i2c/busses/i2c-mv64xxx.c
 @@ -26,6 +26,7 @@
@@ -365,7 +365,7 @@ index 1acba628e..952884176 100644
  	}
  
  	if (abort && drv_data->block) {
-@@ -573,16 +783,24 @@ mv64xxx_i2c_wait_for_completion(struct mv64xxx_i2c_data *drv_data)
+@@ -573,27 +783,50 @@ mv64xxx_i2c_wait_for_completion(struct mv64xxx_i2c_data *drv_data)
  			!drv_data->block, drv_data->adapter.timeout);
  
  		if ((time_left <= 0) && drv_data->block) {
@@ -394,8 +394,35 @@ index 1acba628e..952884176 100644
 +
  }
  
- static void mv64xxx_i2c_wait_polling(struct mv64xxx_i2c_data *drv_data)
-@@ -606,6 +824,8 @@ mv64xxx_i2c_execute_msg(struct mv64xxx_i2c_data *drv_data, struct i2c_msg *msg,
+-static void mv64xxx_i2c_wait_polling(struct mv64xxx_i2c_data *drv_data)
++static int mv64xxx_i2c_wait_polling(struct mv64xxx_i2c_data *drv_data)
+ {
+ 	ktime_t timeout = ktime_add_ms(ktime_get(), drv_data->adapter.timeout);
++	unsigned long flags;
+ 
+ 	while (READ_ONCE(drv_data->block) &&
+ 	       ktime_compare(ktime_get(), timeout) < 0) {
+ 		udelay(5);
+ 		mv64xxx_i2c_intr(0, drv_data);
+ 	}
++
++	if (READ_ONCE(drv_data->block)) {
++		spin_lock_irqsave(&drv_data->lock, flags);
++		if (drv_data->block) {
++			drv_data->state = MV64XXX_I2C_STATE_IDLE;
++			drv_data->aborting = 1;
++			drv_data->block = 0;
++			drv_data->rc = -ETIMEDOUT;
++			mv64xxx_i2c_hw_init(drv_data);
++		}
++		spin_unlock_irqrestore(&drv_data->lock, flags);
++	}
++
++	return drv_data->rc;
+ }
+ 
+ static int
+@@ -606,6 +839,8 @@ mv64xxx_i2c_execute_msg(struct mv64xxx_i2c_data *drv_data, struct i2c_msg *msg,
  
  	drv_data->state = MV64XXX_I2C_STATE_WAITING_FOR_START_COND;
  
@@ -404,7 +431,16 @@ index 1acba628e..952884176 100644
  	drv_data->send_stop = is_last;
  	drv_data->block = 1;
  	mv64xxx_i2c_send_start(drv_data);
-@@ -747,7 +967,7 @@ mv64xxx_i2c_xfer_core(struct i2c_adapter *adap, struct i2c_msg msgs[], int num)
+@@ -614,7 +849,7 @@ mv64xxx_i2c_execute_msg(struct mv64xxx_i2c_data *drv_data, struct i2c_msg *msg,
+ 	if (!drv_data->atomic)
+ 		mv64xxx_i2c_wait_for_completion(drv_data);
+ 	else
+-		mv64xxx_i2c_wait_polling(drv_data);
++		drv_data->rc = mv64xxx_i2c_wait_polling(drv_data);
+ 
+ 	return drv_data->rc;
+ }
+@@ -747,7 +982,7 @@ mv64xxx_i2c_xfer_core(struct i2c_adapter *adap, struct i2c_msg msgs[], int num)
  	struct mv64xxx_i2c_data *drv_data = i2c_get_adapdata(adap);
  	int rc, ret = num;
  
@@ -413,7 +449,7 @@ index 1acba628e..952884176 100644
  	if (rc)
  		return rc;
  
-@@ -766,7 +986,8 @@ mv64xxx_i2c_xfer_core(struct i2c_adapter *adap, struct i2c_msg msgs[], int num)
+@@ -766,7 +1001,8 @@ mv64xxx_i2c_xfer_core(struct i2c_adapter *adap, struct i2c_msg msgs[], int num)
  	drv_data->num_msgs = 0;
  	drv_data->msgs = NULL;
  
@@ -423,7 +459,7 @@ index 1acba628e..952884176 100644
  
  	return ret;
  }
-@@ -928,11 +1149,88 @@ mv64xxx_of_config(struct mv64xxx_i2c_data *drv_data,
+@@ -928,11 +1164,88 @@ mv64xxx_of_config(struct mv64xxx_i2c_data *drv_data,
  }
  #endif /* CONFIG_OF */
  
@@ -512,7 +548,7 @@ index 1acba628e..952884176 100644
  	rinfo->pinctrl = devm_pinctrl_get(dev);
  	if (IS_ERR(rinfo->pinctrl)) {
  		if (PTR_ERR(rinfo->pinctrl) == -EPROBE_DEFER)
-@@ -950,12 +1248,6 @@ static int mv64xxx_i2c_init_recovery_info(struct mv64xxx_i2c_data *drv_data,
+@@ -950,12 +1263,6 @@ static int mv64xxx_i2c_init_recovery_info(struct mv64xxx_i2c_data *drv_data,
  static int
  mv64xxx_i2c_runtime_suspend(struct device *dev)
  {
@@ -525,7 +561,7 @@ index 1acba628e..952884176 100644
  	return 0;
  }
  
-@@ -1042,14 +1334,15 @@ mv64xxx_i2c_probe(struct platform_device *pd)
+@@ -1042,14 +1349,15 @@ mv64xxx_i2c_probe(struct platform_device *pd)
  	platform_set_drvdata(pd, drv_data);
  	i2c_set_adapdata(&drv_data->adapter, drv_data);
  

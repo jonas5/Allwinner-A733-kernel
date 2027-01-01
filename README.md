@@ -70,7 +70,7 @@ Since all four boards run the same **Allwinner A733 (`sun60iw2`)** SoC (6× Cort
 - **`a733-allwinner-kernel/`** — Custom Linux `6.18.67-sun60iw2` BSP driver overrides (`bsp/drivers/drm/`, `bsp/drivers/phy/`) and kernel defconfig (`config/a733_linux6.18_defconfig`).
 - **`u-boot-mainline-framebuffer/`** — Custom U-Boot `2026.01-rc1` source tree with `sunxi-drm` HDMI/eDP splash & framebuffer support and per-board defconfigs (`radxa-cubie-a7a_defconfig`, `radxa-cubie-a7s_defconfig`, `bananapi-m8_defconfig`, `orangepi-4-pro_defconfig`).
 - **`boards/`** — Per-board DTBs, isolated `patches/{kernel,bsp}/`, `boot0_sdcard.fex`, `boot_package.fex`, TF-A `bl31.bin`, logos, Plymouth themes, firmware, and scripts (`aic8800-start.sh`, `sbc-onboarding`).
-- **`drivers/extra/`** — Out-of-tree kernel modules (`aic8800` SDIO & USB, hardened `dwmac-sun60iw2`, `maxio` PHY, `sunxi_reboot_fix`).
+- **`drivers/extra/`** — Out-of-tree kernel modules (`aic8800` SDIO & USB, hardened `dwmac-sun60iw2`, `maxio` PHY, `sunxi_reboot_fix`, `axp8191_shutdown_fix`).
 - **`scripts/`** — Shared CI build & rootfs customization helpers (`ci-common.sh`, `ci-customize-image.sh`, `ci-build-arch.sh`).
 - **`.github/workflows/`** — Per-board Ubuntu/Debian workflows (`radxa-a7a.yml`, `radxa-a7s.yml`, `bananapi-m8.yml`, `orangepi-4-pro.yml`) and Arch Linux ARM (`archlinux.yml`).
 - **`docs/`** — Hardware references, handover notes, and [AIC8800 Wireless Driver Debug Logging](docs/AIC8800-DEBUG-LOGGING.md).

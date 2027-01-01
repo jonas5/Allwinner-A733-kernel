@@ -150,7 +150,7 @@ ci_add_module_autoload() {
   fi
 }
 
-# Build & install out-of-tree modules: aic8800 (SDIO or USB), hardened dwmac-sun60iw2, maxio, sunxi_reboot_fix.
+# Build & install out-of-tree modules: aic8800 (SDIO or USB), hardened dwmac-sun60iw2, maxio, sunxi_reboot_fix, axp8191_shutdown_fix.
 ci_build_and_install_modules() {
   local mnt="$1"
   local board_dir="$2"
@@ -249,7 +249,21 @@ ci_build_and_install_modules() {
     rm -rf "$rf_tmp"
   fi
 
-  # 5. vipcore.ko (Allwinner A733 / VIP9000 NPU) & block etnaviv from claiming 3600000.npu
+  # 5. axp8191_shutdown_fix.ko (Orange Pi 4 Pro AXP8191 power-off fix)
+  if [ "$board_dir" = "orangepi-4-pro" ] && [ -d "drivers/extra/axp8191-shutdown-fix" ]; then
+    local shutdown_fix_tmp="${work_tmp}/axp8191_shutdown_fix_build_${board_dir}"
+    rm -rf "$shutdown_fix_tmp"
+    cp -rf drivers/extra/axp8191-shutdown-fix "$shutdown_fix_tmp"
+    make -C "$kdir_src" M="$shutdown_fix_tmp" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- modules -j"$(nproc)"
+    [ -n "$strip_bin" ] && "$strip_bin" --strip-debug "$shutdown_fix_tmp/axp8191_shutdown_fix.ko" || true
+    sudo mkdir -p "$mnt/lib/modules/${kver_dir}/kernel/drivers/power/reset"
+    sudo install -p -m 644 "$shutdown_fix_tmp/axp8191_shutdown_fix.ko" \
+      "$mnt/lib/modules/${kver_dir}/kernel/drivers/power/reset/axp8191_shutdown_fix.ko"
+    ci_add_module_autoload "$mnt" "axp8191_shutdown_fix"
+    rm -rf "$shutdown_fix_tmp"
+  fi
+
+  # 6. vipcore.ko (Allwinner A733 / VIP9000 NPU) & block etnaviv from claiming 3600000.npu
   if [ -d "drivers/extra/npu-vipcore/vipcore" ] && [ -f "drivers/extra/npu-vipcore/vipcore/Kbuild" ]; then
     local npu_tmp="${work_tmp}/vipcore_build_${board_dir}"
     rm -rf "$npu_tmp"
