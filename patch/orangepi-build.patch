@@ -51,7 +51,7 @@ index 8da1f06..8db682b 100755
 -REVISION="1.1.4"
 +REVISION="1.2.0"
 diff --git a/external/config/sources/families/sun60iw2.conf b/external/config/sources/families/sun60iw2.conf
-index f4a477d..f571264 100644
+index f4a477d..aaf0ae9 100644
 --- a/external/config/sources/families/sun60iw2.conf
 +++ b/external/config/sources/families/sun60iw2.conf
 @@ -21,15 +21,31 @@ KERNELPATCHDIR=${BOARDFAMILY}-${BRANCH}
@@ -139,7 +139,18 @@ index f4a477d..f571264 100644
  sun60iw2_install_user_tools()
  {
  	local bsp="$EXTER/packages/bsp"
-@@ -247,7 +305,7 @@ family_tweaks_s()
+@@ -102,7 +160,9 @@ sun60iw2_replace_firefox()
+ sun60iw2_tweaks_next()
+ {
+ 	local xml
+-	sun60iw2_install_next_packages || exit_with_error "Cannot install A733 package bundle" "$SUN60IW2_NEXT_PACKAGES"
++	if [[ $RELEASE == resolute || $RELEASE == trixie ]]; then
++		sun60iw2_install_next_packages || exit_with_error "Cannot install A733 package bundle" "$SUN60IW2_NEXT_PACKAGES"
++	fi
+ 	sun60iw2_install_user_tools || exit_with_error "Cannot install A733 user tools" "$BOARD/$RELEASE"
+ 	install_wiringop
+ 
+@@ -247,7 +307,7 @@ family_tweaks_s()
  
  	fi
  
@@ -148,7 +159,7 @@ index f4a477d..f571264 100644
  		SERIALCON="ttyS0"
  	fi
  
-@@ -289,8 +347,10 @@ family_tweaks_s()
+@@ -289,8 +349,10 @@ family_tweaks_s()
  
  		local version
  		version=$(grab_version "$LINUXSOURCEDIR")
@@ -161,7 +172,7 @@ index f4a477d..f571264 100644
  		depmod -b $SDCARD $version-$BOARDFAMILY
  
  		wget -nc -P ${EXTER}/cache/debs/arm64/ https://dl.google.com/linux/direct/google-chrome-stable_current_arm64.deb >>"${DEST}"/${LOG_SUBPATH}/install.log 2>&1
-@@ -373,7 +433,7 @@ sun60iw2_pack_spi()
+@@ -373,7 +435,7 @@ sun60iw2_pack_spi()
  
  uboot_custom_postprocess()
  {
@@ -170,7 +181,7 @@ index f4a477d..f571264 100644
  		sun60iw2_prepare_boot0 ||
  			exit_with_error "A733 Boot0 configuration failed" "$BOARD"
  		python3 tools/sunxi/boot0-a733/pack.py --uboot u-boot.bin --bl31 "$BL31" \
-@@ -384,7 +444,7 @@ uboot_custom_postprocess()
+@@ -384,7 +446,7 @@ uboot_custom_postprocess()
  		return
  	fi
  
@@ -179,7 +190,7 @@ index f4a477d..f571264 100644
  
  		rm -rf -- dts/*.dts sys_config "${BOARD}-u-boot-current.dtb"
  		cp ${EXTER}/packages/pack-uboot/${BOARDFAMILY}/bin/* . -r
-@@ -423,8 +483,8 @@ uboot_custom_postprocess()
+@@ -423,8 +485,8 @@ uboot_custom_postprocess()
  	fi
  }
  
