@@ -51,7 +51,7 @@ index 8da1f06..8db682b 100755
 -REVISION="1.1.4"
 +REVISION="1.2.0"
 diff --git a/external/config/sources/families/sun60iw2.conf b/external/config/sources/families/sun60iw2.conf
-index f4a477d..aaf0ae9 100644
+index f4a477d..2b86d4a 100644
 --- a/external/config/sources/families/sun60iw2.conf
 +++ b/external/config/sources/families/sun60iw2.conf
 @@ -21,15 +21,31 @@ KERNELPATCHDIR=${BOARDFAMILY}-${BRANCH}
@@ -139,17 +139,15 @@ index f4a477d..aaf0ae9 100644
  sun60iw2_install_user_tools()
  {
  	local bsp="$EXTER/packages/bsp"
-@@ -102,7 +160,9 @@ sun60iw2_replace_firefox()
+@@ -101,6 +159,8 @@ sun60iw2_replace_firefox()
+ 
  sun60iw2_tweaks_next()
  {
++	# Upstream A733 next package bundle only supports resolute/trixie; ci-customize-image handles noble/bookworm.
++	[[ $RELEASE == resolute || $RELEASE == trixie ]] || return 0
  	local xml
--	sun60iw2_install_next_packages || exit_with_error "Cannot install A733 package bundle" "$SUN60IW2_NEXT_PACKAGES"
-+	if [[ $RELEASE == resolute || $RELEASE == trixie ]]; then
-+		sun60iw2_install_next_packages || exit_with_error "Cannot install A733 package bundle" "$SUN60IW2_NEXT_PACKAGES"
-+	fi
+ 	sun60iw2_install_next_packages || exit_with_error "Cannot install A733 package bundle" "$SUN60IW2_NEXT_PACKAGES"
  	sun60iw2_install_user_tools || exit_with_error "Cannot install A733 user tools" "$BOARD/$RELEASE"
- 	install_wiringop
- 
 @@ -247,7 +307,7 @@ family_tweaks_s()
  
  	fi
