@@ -385,7 +385,7 @@ if [ -d "firmware/powervr" ]; then
   sudo cp -rf firmware/powervr/* "$MNT/lib/firmware/powervr/"
 fi
 
-# Out-of-tree kernel modules (aic8800, hardened dwmac-sun60iw2, maxio, sunxi_reboot_fix)
+# Out-of-tree kernel modules (aic8800, hardened dwmac-sun60iw2, maxio, sunxi_reboot_fix, axp8191_shutdown_fix)
 ci_build_and_install_modules "$MNT" "$BOARD_DIR"
 
 # Install a733-config & Xorg modesetting
