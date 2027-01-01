@@ -210,7 +210,9 @@ sudo cp -f "${MNT_ROOT}/boot/board.dtb" "${MNT_ESP}/board.dtb"
   echo "set default=0"
   echo ""
   echo "menuentry \"${BOARD_NAME} - Linux ${KVER_TITLE} (EDK2 UEFI)\" {"
-  echo "    linux /${VMLINUX_FILE} ${APPEND_LINE} video=efifb:off deferred_probe_timeout=5 noresume"
+  # Keep arm64 machine_restart() from hanging in the EDK2 ResetSystem path so
+  # the sunxi_reboot_fix watchdog restart handler can run instead.
+  echo "    linux /${VMLINUX_FILE} ${APPEND_LINE} video=efifb:off deferred_probe_timeout=5 noresume efi=noruntime"
   if [ -n "$INITRD_FILE" ] && [ -f "${MNT_ROOT}/boot/${INITRD_FILE}" ]; then
     echo "    initrd /${INITRD_FILE}"
   fi
