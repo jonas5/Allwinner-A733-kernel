@@ -27,12 +27,14 @@ index e846fe2..05a1446 100644
 +aic8800-start.sh
 +external/cache/sources/allwinner-bsp/
 diff --git a/external/config/boards/orangepi4pro.conf b/external/config/boards/orangepi4pro.conf
-index 8da1f06..5bd2bde 100755
+index 8da1f06..8db682b 100755
 --- a/external/config/boards/orangepi4pro.conf
 +++ b/external/config/boards/orangepi4pro.conf
-@@ -4,13 +4,14 @@ BOARDFAMILY="sun60iw2"
+@@ -2,15 +2,15 @@
+ BOARD_NAME="Orange Pi 4 Pro"
+ BOARDFAMILY="sun60iw2"
  BOOTCONFIG="sun60iw2p1_t736_defconfig"
- BOOTCONFIG_NEXT="orangepi_4_pro_defconfig"
+-BOOTCONFIG_NEXT="orangepi_4_pro_defconfig"
  SUN60IW2_SYS_CONFIG="orangepi4pro.fex"
 -BOOT_LOGO="desktop"
 +BOOT_LOGO="no"
@@ -49,21 +51,22 @@ index 8da1f06..5bd2bde 100755
 -REVISION="1.1.4"
 +REVISION="1.2.0"
 diff --git a/external/config/sources/families/sun60iw2.conf b/external/config/sources/families/sun60iw2.conf
-index f4a477d..d6a4c2c 100644
+index f4a477d..82273e9 100644
 --- a/external/config/sources/families/sun60iw2.conf
 +++ b/external/config/sources/families/sun60iw2.conf
-@@ -21,15 +21,30 @@ KERNELPATCHDIR=${BOARDFAMILY}-${BRANCH}
+@@ -21,15 +21,31 @@ KERNELPATCHDIR=${BOARDFAMILY}-${BRANCH}
  
  case $BRANCH in
  	next)
-+		# Mainline/stable 7.4.y kernel + Allwinner sun60iw2 BSP userspace drivers.
-+		# The BSP driver tree lives outside the kernel and is injected at kernel
-+		# config time (see custom_kernel_config below).
++		# Mainline/stable linux-7.4.y kernel + Allwinner sun60iw2 BSP userspace drivers.
++		# Use v2018.05-sun60iw2 U-Boot pack flow for boot0_sdcard.fex / boot_package.fex.
  		source "${BASH_SOURCE%/*}/include/sun60iw2_next_packages.inc"
 -		KERNELBRANCH="branch:orange-pi-7.3-sun60iw2"
 -		LINUXCONFIG="linux-sun60iw2-next-a733-7.3"
 -		KERNEL_USE_GCC='> 12.0'
 -		OVERLAY_PREFIX='sun60i-a733'
++		UBOOT_COMPILER='arm-linux-gnueabi-'
++		UBOOT_USE_GCC='> 6.0'
 +		if [[ $GITEE_SERVER == yes ]]; then
 +			KERNELSOURCE="https://gitee.com/mirrors/linux.git"
 +		elif [[ $MAINLINE_MIRROR == google ]]; then
@@ -87,14 +90,12 @@ index f4a477d..d6a4c2c 100644
  		;;
  
  	legacy|current)
-@@ -53,6 +68,57 @@ case $BRANCH in
+@@ -53,6 +69,48 @@ case $BRANCH in
  		;;
  esac
  
 +# Inject the Allwinner BSP driver tree (drivers/, platform/, include/, Kconfig)
-+# into the kernel source at config time.  The tree contains prebuilt binary
-+# archives, so it cannot be shipped as a regular patch; it is fetched and copied
-+# in instead.  Requires BSP_TOP to be exported for the Kconfig preprocessor.
++# into the kernel source at config time.
 +ALLWINNER_BSP_SOURCE="https://github.com/alexcaoys/allwinner-bsp.git"
 +ALLWINNER_BSP_BRANCH="branch:linux-6.18.y"
 +
@@ -103,7 +104,6 @@ index f4a477d..d6a4c2c 100644
 +	[[ $BRANCH == next && $LINUXFAMILY == sun60iw2 ]] || return 0
 +
 +	local bspdir="${EXTER}/cache/sources/allwinner-bsp"
-+	# fetch_from_repo() cd's into the fetched directory; remember where we are.
 +	local kerneldir_orig="$(pwd)"
 +
 +	if [[ $IGNORE_UPDATES != yes ]]; then
@@ -122,14 +122,10 @@ index f4a477d..d6a4c2c 100644
 +	mkdir -p bsp
 +	rsync -a --exclude='.git' "$bspdir"/ bsp/
 +
-+	# The BSP repo does not ship sunxi-autogen.h (it is listed in .gitignore and
-+	# is normally generated during the BSP's own build).  bsp/drivers/clk/sunxi-ng
-+	# includes it for AW_BSP_VERSION, so create it explicitly.
 +	mkdir -p bsp/include
 +	printf '#define AW_BSP_VERSION "allwinner-bsp %s"\n' \
 +		"$(git -C "$bspdir" rev-parse --short HEAD 2>/dev/null || echo unknown)" > bsp/include/sunxi-autogen.h
 +
-+	# Apply fix-up patches that adapt the BSP snapshot to 7.4.y kernel APIs.
 +	for fixup in "${EXTER}"/patch/kernel/sun60iw2-next-bsp/*.patch; do
 +		[[ -f $fixup ]] || continue
 +		display_alert "Applying BSP fixup" "$(basename "$fixup")" "info"
@@ -137,15 +133,13 @@ index f4a477d..d6a4c2c 100644
 +			exit_with_error "BSP fixup patch failed" "$(basename "$fixup")"
 +	done
 +
-+	# The BSP Kconfig files reference $(BSP_TOP); export an absolute path so the
-+	# kconfig preprocessor can resolve it for olddefconfig/menuconfig.
 +	export BSP_TOP="$(pwd)/bsp/"
 +}
 +
  sun60iw2_install_user_tools()
  {
  	local bsp="$EXTER/packages/bsp"
-@@ -247,7 +313,7 @@ family_tweaks_s()
+@@ -247,7 +305,7 @@ family_tweaks_s()
  
  	fi
  
@@ -154,13 +148,12 @@ index f4a477d..d6a4c2c 100644
  		SERIALCON="ttyS0"
  	fi
  
-@@ -289,8 +355,11 @@ family_tweaks_s()
+@@ -289,8 +347,10 @@ family_tweaks_s()
  
  		local version
  		version=$(grab_version "$LINUXSOURCEDIR")
 -		install -m 755 -d $SDCARD/lib/modules/$version-$BOARDFAMILY/extra
 -		install -m 644 ${SRC}/.tmp/gpu_modules_sun60iw2/pvrsrvkm.ko $SDCARD/lib/modules/$version-$BOARDFAMILY/extra
-+		# The 'next' (7.4) kernel skips the out-of-tree BSP pvrsrvkm module here.
 +		if [[ $BRANCH != next ]]; then
 +			install -m 755 -d $SDCARD/lib/modules/$version-$BOARDFAMILY/extra
 +			install -m 644 ${SRC}/.tmp/gpu_modules_sun60iw2/pvrsrvkm.ko $SDCARD/lib/modules/$version-$BOARDFAMILY/extra
@@ -168,6 +161,35 @@ index f4a477d..d6a4c2c 100644
  		depmod -b $SDCARD $version-$BOARDFAMILY
  
  		wget -nc -P ${EXTER}/cache/debs/arm64/ https://dl.google.com/linux/direct/google-chrome-stable_current_arm64.deb >>"${DEST}"/${LOG_SUBPATH}/install.log 2>&1
+@@ -373,7 +433,7 @@ sun60iw2_pack_spi()
+ 
+ uboot_custom_postprocess()
+ {
+-	if [[ $BRANCH == next ]]; then
++	if false && [[ $BRANCH == next ]]; then
+ 		sun60iw2_prepare_boot0 ||
+ 			exit_with_error "A733 Boot0 configuration failed" "$BOARD"
+ 		python3 tools/sunxi/boot0-a733/pack.py --uboot u-boot.bin --bl31 "$BL31" \
+@@ -384,7 +444,7 @@ uboot_custom_postprocess()
+ 		return
+ 	fi
+ 
+-	if [[ ${BRANCH} =~ ^(legacy|current)$ && $(dpkg --print-architecture) == amd64 ]]; then
++	if [[ ${BRANCH} =~ ^(legacy|current|next)$ && $(dpkg --print-architecture) == amd64 ]]; then
+ 
+ 		rm -rf -- dts/*.dts sys_config "${BOARD}-u-boot-current.dtb"
+ 		cp ${EXTER}/packages/pack-uboot/${BOARDFAMILY}/bin/* . -r
+@@ -423,8 +483,8 @@ uboot_custom_postprocess()
+ 	fi
+ }
+ 
+-# A733 mainline U-Boot build and installation.
+-if [[ $BRANCH == next ]]; then
++# A733 mainline U-Boot build and installation (disabled: repo supplies mainline U-Boot).
++if false && [[ $BRANCH == next ]]; then
+ 	BOOTBRANCH='branch:v2027.01-rc4-sun60iw2'
+ 	UBOOT_USE_GCC='>= 10.0'
+ 	BOOTSCRIPT='boot-sun60iw2-next.cmd:boot.cmd'
 diff --git a/scripts/compilation.sh b/scripts/compilation.sh
 index 500c93c..f79beaf 100755
 --- a/scripts/compilation.sh
