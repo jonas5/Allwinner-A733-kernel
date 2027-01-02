@@ -264,6 +264,15 @@ if ! grep -q "^${BOARD_USER}:" "$MNT/etc/passwd"; then
   sudo chmod 0440 "$MNT/etc/sudoers.d/010_${BOARD_USER}-nopasswd"
 fi
 
+# 4b. Remove leftover base harness 'orangepi' user on non-Orange Pi boards
+if [ "${BOARD_USER}" != "orangepi" ] && grep -q "^orangepi:" "$MNT/etc/passwd"; then
+  sudo chroot "$MNT" userdel -r orangepi 2>/dev/null || {
+    sudo sed -i '/^orangepi:/d' "$MNT/etc/passwd" "$MNT/etc/shadow" "$MNT/etc/group"
+    sudo rm -rf "$MNT/home/orangepi" "$MNT/etc/sudoers.d/"*orangepi*
+  }
+  sudo sed -i -E 's/\borangepi\b,?//g; s/,,+/,/g; s/:,/:/g; s/,$//' "$MNT/etc/group"
+fi
+
 # 5. Systemd hardening, UART console, and per-board bootsplash
 ci_install_common_hardening "$MNT"
 ci_configure_uart_and_splash "$MNT" "$BOARD_DIR" "$BOARD_NAME" "$BOARD_USER"
