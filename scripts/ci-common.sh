@@ -367,7 +367,14 @@ ci_configure_uart_and_splash() {
   local sgetty_unit="/lib/systemd/system/serial-getty@.service"
   [ -f "${mnt}/usr/lib/systemd/system/getty@.service" ] && [ ! -e "${mnt}${getty_unit}" ] && getty_unit="/usr/lib/systemd/system/getty@.service"
   [ -f "${mnt}/usr/lib/systemd/system/serial-getty@.service" ] && [ ! -e "${mnt}${sgetty_unit}" ] && sgetty_unit="/usr/lib/systemd/system/serial-getty@.service"
-  sudo ln -sf "$getty_unit" "$mnt/etc/systemd/system/getty.target.wants/getty@tty1.service"
+  if [ "${FLAVOUR:-}" = "kodi-appliance" ] || [ -f "$mnt/etc/systemd/system/kodi.service" ]; then
+    sudo rm -f "$mnt/etc/systemd/system/getty.target.wants/getty@tty1.service" 2>/dev/null || true
+    sudo rm -rf "$mnt/etc/systemd/system/getty@tty1.service.d" 2>/dev/null || true
+    sudo ln -sf /dev/null "$mnt/etc/systemd/system/getty@tty1.service"
+    sudo ln -sf /etc/systemd/system/kodi.service "$mnt/etc/systemd/system/multi-user.target.wants/kodi.service"
+  else
+    sudo ln -sf "$getty_unit" "$mnt/etc/systemd/system/getty.target.wants/getty@tty1.service"
+  fi
 
   # Framebuffer Radxa/board bootsplash spinner on all boards (draws /dev/fb0 cleanly without blocking UART)
   sudo cp -f scripts/plymouth-bootsplash-spinner "$mnt/usr/local/bin/plymouth-bootsplash-spinner"
@@ -412,6 +419,7 @@ WantedBy=multi-user.target
 PQ_EOF
   sudo ln -sf /etc/systemd/system/plymouth-quit.service "$mnt/etc/systemd/system/multi-user.target.wants/plymouth-quit.service"
 
+  if [ "${FLAVOUR:-}" != "kodi-appliance" ] && [ ! -f "$mnt/etc/systemd/system/kodi.service" ]; then
   sudo tee "$mnt/etc/systemd/system/getty@tty1.service.d/override.conf" >/dev/null << TTY_EOF
 [Unit]
 Description=${board_name} Interactive Console
@@ -427,6 +435,7 @@ Type=idle
 Restart=always
 RestartSec=1
 TTY_EOF
+  fi
 
   if [ "$board_dir" = "radxa-a7s" ]; then
     # Radxa A7S: keep full interactive UART serial console alongside framebuffer bootsplash
