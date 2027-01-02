@@ -30,13 +30,26 @@ sudo cp -a "${WORK_DIR}/gleam-os/src/." "${MNT}/tmp/gleam-build/"
 sudo sed -i "s/\r$//" "${MNT}/tmp/gleam-build/"*.c "${MNT}/tmp/gleam-build/Makefile"
 
 echo "[*] Installing Wayland desktop & GTK3 build deps..."
-sudo chroot "${MNT}" /bin/bash -euo pipefail -c "
+MOUNTED_DEV=0
+if ! mountpoint -q "${MNT}/dev"; then
+    sudo mount --bind /dev "${MNT}/dev"
+    MOUNTED_DEV=1
+fi
+sudo chroot "${MNT}" /bin/bash -euo pipefail -c '
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -o Acquire::Retries=3
+    COMPOSITOR=labwc
+    if ! apt-cache show labwc >/dev/null 2>&1; then
+        echo "[!] labwc not available in this suite (e.g. Debian bookworm); falling back to sway"
+        COMPOSITOR=sway
+    fi
     apt-get install -y --no-install-recommends \
-        labwc xwayland waybar wofi foot wlr-randr swaybg pavucontrol python3-pil chromium \
+        "${COMPOSITOR}" xwayland waybar wofi foot wlr-randr swaybg pavucontrol python3-pil chromium \
         build-essential pkg-config libgtk-3-0 libglib2.0-0 libgtk-3-dev libglib2.0-dev
-"
+'
+if [[ "${MOUNTED_DEV}" -eq 1 ]]; then
+    sudo umount "${MNT}/dev" || true
+fi
 
 echo "[*] Compiling GleamOS native C binaries for arm64..."
 sudo chroot "${MNT}" /bin/bash -euo pipefail -c "
